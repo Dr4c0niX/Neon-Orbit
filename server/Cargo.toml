@@ -5,3 +5,6 @@ edition = "2024"
 
 [dependencies]
 rust-s3 = "0.33"
+axum = "<latest-version>"
+tokio = { version = "<latest-version>", features = ["full"] }
+tower = "<latest-version>"
