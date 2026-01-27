@@ -9,6 +9,7 @@ Le projet est structuré en **Monorepo** et entièrement conteneurisé avec **Do
 * **Server** : Rust (Axum) - *Port 8080*
 * **Database 1** : PostgreSQL (Utilisateurs & Serveurs) - *Port 5432*
 * **Database 2** : MongoDB (Messages & Historique) - *Port 27017*
+* **Object Storage** : MinIO (S3-compatible) - *Port 9000 (API) & 9001 (Console)*
 
 ---
 
@@ -38,11 +39,14 @@ POSTGRES_DB=rtc_db
 
 MONGO_USER=your_user
 MONGO_PASSWORD=your_password
+
+MINIO_ROOT_USER=your_user
+MINIO_ROOT_PASSWORD=your_password
 ```
 
 ### 4. Lancer l'application
 
-Pour lancer l'application en une seule commande, éxecutez:
+Pour lancer l'application en une seule commande, exécutez:
 ```bash
 docker-compose up --build
 ```
@@ -65,11 +69,13 @@ docker-compose down -v
 
 Une fois les conteneurs lancés :
 
-| Service         | URL / Accès           | Description (visualisation)                                           |
-|-----------------|-----------------------|-----------------------------------------------------------------------|
-| **Frontend**    | http://localhost:3000 | Interface utilisateur, ouvrir cette adresse dans votre navigateur web |
-| **Backend API** | http://localhost:8080 | API REST & Websocket, ouvrir cette adresse dans votre navigateur web  |
-| BDD PostgreSQL  | localhost:5432        | Utiliser un client SQL (ex HeidiSQL) ou une extension VSCode          |
-| BDD MongoDB     | localhost:27017       | Utiliser un client SQL (nous conseillons Compass)                     |
+| Service              | URL / Accès           | Description (visualisation)                                           |
+|----------------------|-----------------------|-----------------------------------------------------------------------|
+| **Frontend**         | http://localhost:3000 | Interface utilisateur, ouvrir cette adresse dans votre navigateur web |
+| **Backend API**      | http://localhost:8080 | API REST & Websocket, ouvrir cette adresse dans votre navigateur web  |
+| BDD PostgreSQL       | localhost:5432        | Utiliser un client SQL (ex HeidiSQL) ou une extension VSCode          |
+| BDD MongoDB          | localhost:27017       | Utiliser un client comme Compass                                      |
+| **MinIO API**        | http://localhost:9000 | API S3 pour le stockage d'objets (utilisée par le serveur Rust)       |
+| **MinIO Console**    | http://localhost:9001 | Interface web pour gérer les buckets et fichiers                      |
 
-Les login à vos bases de données sont ceux que vous définissez dans le *.env* .
+Les identifiants pour vos bases de données et MinIO sont ceux que vous définissez dans le *.env*.
