@@ -1,3 +1,7 @@
+mod models;
+mod repository;
+mod routes;
+
 use axum::{
     routing::get,
     Router,
@@ -14,13 +18,15 @@ use std::net::SocketAddr;
 use std::sync::Arc;
 use tower_http::cors::{Any, CorsLayer};
 use serde_json::{json, Value};
+use crate::routes::server_routes;
+
 
 // 1. Définition du type pour le pool de connexion
-type DbPool = r2d2::Pool<ConnectionManager<PgConnection>>;
+pub type DbPool = r2d2::Pool<ConnectionManager<PgConnection>>;
 
 // 2. État partagé de l'application
 #[derive(Clone)]
-struct AppState {
+pub struct AppState {
     db: DbPool,
 }
 
@@ -64,6 +70,7 @@ async fn main() {
     // 7. Définit les routes
     let app = Router::new()
         .route("/", get(health_check)) // Route de test
+        .nest("/servers", server_routes::router())
         .layer(cors)
         .with_state(state);
 
