@@ -1,5 +1,5 @@
 use axum::{
-    routing::get,
+    routing::{get, any}, 
     Router,
     response::Json,
     extract::State,
@@ -14,6 +14,8 @@ use std::net::SocketAddr;
 use std::sync::Arc;
 use tower_http::cors::{Any, CorsLayer};
 use serde_json::{json, Value};
+use websocket::state::WsState; 
+mod websocket;
 
 // 1. Définition du type pour le pool de connexion
 type DbPool = r2d2::Pool<ConnectionManager<PgConnection>>;
@@ -54,16 +56,22 @@ async fn main() {
         db: pool,
     };
 
+    // Initialise l'état WebSocket
+    let ws_state = std::sync::Arc::new(WsState::new());
+
     // 6. Config CORS 
     let cors = CorsLayer::new()
         // On autorise spécifiquement l'origine du frontend
-        .allow_origin("http://localhost:3000".parse::<HeaderValue>().unwrap())
+        .allow_origin(Any)
+        // .allow_origin("http://localhost:3000".parse::<HeaderValue>().unwrap())
         .allow_methods([Method::GET, Method::POST, Method::PATCH, Method::PUT, Method::DELETE])
         .allow_headers(Any);
 
     // 7. Définit les routes
     let app = Router::new()
         .route("/", get(health_check)) // Route de test
+        // On ajoute la route WebSocket avec son propre état spécifique
+        .route("/ws", any(websocket::handler::websocket_handler).with_state(ws_state))
         .layer(cors)
         .with_state(state);
 
