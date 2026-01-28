@@ -27,7 +27,7 @@ fn main() {
 
     println!("Server started successfully (migration check done).");
     
-    // Ici, vous lancerez plus tard votre serveur web (Axum)...
+    // Axum plus tard 
 }
 
 // Définit l'emplacement des migrations (par défaut "migrations")
