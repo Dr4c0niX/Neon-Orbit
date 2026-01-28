@@ -10,7 +10,7 @@ use crate::schema::server;
 #[diesel(table_name = servers)]
 #[diesel(belongs_to(User, foreign_key = owner_id))]
 
-pub struct servers {
+pub struct server {
     pub id: Uuid,
     pub name: String,
     pub icon_url: Option<String>,
