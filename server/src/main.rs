@@ -1,3 +1,9 @@
+mod schema;
+mod models;
+mod repositories;
+mod services;
+mod handlers;
+
 use axum::{
     routing::get,
     Router,
