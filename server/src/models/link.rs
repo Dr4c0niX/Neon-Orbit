@@ -4,7 +4,7 @@ use diesel::prelude::*;
 use serde::{Deserialize, Serialize};
 
 use crate::schema::links;
-use crate::models::servers::Server;
+use crate::models::server::Server;
 
 // les structs de ce fichier sont basées sur les informations du schéma.rs généré par le framework (?) diesel 
 // Hesitez pas à remodifier si ca coince 
