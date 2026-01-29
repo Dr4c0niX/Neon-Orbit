@@ -70,7 +70,9 @@ async fn main() {
     // 7. Définit les routes
     let app = Router::new()
         .route("/", get(health_check)) // Route de test
-        .nest("/servers", server_routes::router())
+        .nest("/server", server_routes::router())
+        .nest("/user", users_routes::router())
+        .nest("/member", server_routes::router())
         .layer(cors)
         .with_state(state);
 
