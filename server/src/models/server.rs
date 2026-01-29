@@ -1,7 +1,7 @@
 use uuid::Uuid;
 use diesel::prelude::*;
 use serde::{Deserialize, Serialize};
-use crate::schema::server;
+use crate::schema::servers;
 
 // les structs de ce fichier sont basées sur les informations du schéma.rs généré par le framework (?) diesel 
 // Hesitez pas à remodifier si ca coince 
