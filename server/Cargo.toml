@@ -6,27 +6,44 @@ edition = "2024"
 [dependencies]
 rust-s3 = "0.33"
 
-# Web Framework
+# --- Framework Web & Asynchrone ---
+# Axum : Le framework web (similaire à flask mais en Rust). Il gère le routage et les requêtes HTTP/WS.
 axum = { version = "0.7", features = ["ws"] } 
+# Tokio : Le moteur d'exécution asynchrone (Runtime). C'est lui qui fait tourner les tâches en parallèle.
+# Sans lui, `async` / `await` ne fonctionne pas.
 tokio = { version = "1", features = ["full"] }
+# Tower-http : Middleware pour Axum (gère ici le CORS et les traces/logs).
 tower-http = { version = "0.5", features = ["cors", "trace"] }
  
-# Database
+# --- Bases de Données ---
+# Diesel : L'ORM pour PostgreSQL. Il vérifie vos requêtes SQL à la compilation.
 diesel = { version = "2.3", features = ["postgres", "r2d2", "uuid", "chrono"] }
 diesel_migrations = "2.0" 
- 
-# Serialization
+# MongoDB : Le driver officiel pour se connecter à Mongo (utilisé ici pour l'historique de chat).
+mongodb = "2.8"
+
+# --- Sérialisation (JSON) ---
+# Serde : LA librairie standard de Rust pour transformer des Structures en JSON et inversement (Serialize/Deserialize).
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
  
-# Utilities
+# --- Utilitaires ---
+# Dotenvy : Pour charger les variables du fichier .env.
 dotenvy = "0.15"
+# Futures : Outils pour manipuler les streams asynchrones (ex: flux de messages WebSocket).
 futures = "0.3" 
+# Uuid : Pour générer des identifiants uniques universels.
 uuid = { version = "1.0", features = ["serde", "v4"] }
+# Chrono : Pour gérer les dates et heures (Compatible avec SQL et Json).
 chrono = { version = "0.4", features = ["serde"] }
 thiserror = "1.0"
  
-# Auth & Crypto
+# --- Auth & Crypto ---
+# Jsonwebtoken : Pour créer et vérifier les tokens JWT.
 jsonwebtoken = "9.0"
-argon2 = "0.5"
+
+# Bcrypt pour le hashage de mot de passe
+bcrypt = "0.15"
+
+# Rand : Générateur d'aléatoire cryptographiquement sûr. 
 rand = "0.8"
