@@ -6,8 +6,6 @@ use serde::{Deserialize, Serialize};
 use crate::schema::members;
 use crate::models::{server::Server, user::User};
 
-// les structs de ce fichier sont basées sur les informations du schéma.rs généré par le framework (?) diesel 
-// Hesitez pas à remodifier si ca coince 
 
 #[diesel(table_name = members)]
 #[diesel(primary_key(server_id, user_id))]

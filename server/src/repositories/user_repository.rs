@@ -1,11 +1,7 @@
 use diesel::{prelude::*, result::QueryResult};
 use uuid::Uuid;
 
-use crate::{
-    AppState,
-    models::user::{User, NewUser, UpdateUser},
-    schema::users::dsl::*,
-};
+use crate::{AppState,models::user::{User, NewUser, UpdateUser},schema::users::dsl::*,};
 
 pub fn get_all_users(state: &AppState) -> QueryResult<Vec<User>> {
     let mut conn = state.db.get()?;
@@ -32,11 +28,7 @@ pub fn create_user(state: &AppState, payload: NewUser) -> QueryResult<User> {
         .values(&payload)
         .get_result::<User>(&mut conn)
 }
-pub fn update_user(
-    state: &AppState,
-    user_id: Uuid,
-    changes: UpdateUser,
-) -> QueryResult<User> {
+pub fn update_user(state: &AppState,user_id: Uuid,changes: UpdateUser,) -> QueryResult<User> {
     let mut conn = state.db.get()?;
     diesel::update(users.filter(id.eq(user_id)))
         .set(changes)

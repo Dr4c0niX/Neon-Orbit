@@ -3,6 +3,7 @@ use uuid::Uuid;
 
 use crate::{AppState, models::servers::{Server, NewServer, UpdateServer}, schema::servers::dsl::*,};
 
+// manque get serveur for user 
 
 pub fn get_all_servers(state: &AppState) -> QueryResult<Vec<Server>> {
     let mut conn = state.db.get()?;
@@ -21,11 +22,7 @@ pub fn create_server(state: &AppState, payload: NewServer) -> QueryResult<Server
         .get_result::<Server>(&mut conn)
 }
 
-pub fn update_server(
-    state: &AppState,
-    server_id: Uuid,
-    changes: UpdateServer,
-) -> QueryResult<Server> {
+pub fn update_server(state: &AppState,server_id: Uuid,changes: UpdateServer,) -> QueryResult<Server> {
     let mut conn = state.db.get()?;
     diesel::update(servers.filter(id.eq(server_id)))
         .set(changes)
