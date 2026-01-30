@@ -1,11 +1,18 @@
-import Hyperspeed from "@/components/Hyperspeed";
+'use client';
+
+import { motion } from "motion/react";
+import Link from "next/link";
+import Button from "@/components/Button";
 
 export default function Home() {
   return (
-    <main className="fixed inset-0 w-screen h-screen overflow-hidden">
-      <Hyperspeed />
-
-      <nav className="hidden sm:flex absolute top-0 w-full justify-between items-center px-10 py-6 z-20">
+    <main className="w-full h-full relative overflow-hidden">
+      <motion.nav
+        className="hidden sm:flex absolute top-0 w-full justify-between items-center px-10 py-6 z-20"
+        initial={{ y: -100, opacity: 0 }}
+        animate={{ y: 0, opacity: 1 }}
+        transition={{ duration: 0.8, delay: 0.2 }}
+      >
         <div className="flex items-center gap-3">
           <div 
             className="w-10 h-10 bg-gradient-to-r from-fuchsia-500 via-cyan-500 to-indigo-500"
@@ -23,14 +30,21 @@ export default function Home() {
             ORBIT
           </div>
         </div>
-        <button className="px-6 py-2 bg-white text-black font-bold rounded-full hover:bg-cyan-400 transition-all transform hover:scale-105">
-          Open Orbit
-        </button>
-      </nav>
+        <motion.button
+          className="px-6 py-2 bg-white text-black font-bold rounded-full hover:bg-cyan-400 transition-all transform hover:scale-105"
+          initial={{ scale: 0 }}
+          animate={{ scale: 1 }}
+          transition={{ duration: 0.5, delay: 0.5 }}
+        >
+          <Link href="/home">
+            Open Orbit
+          </Link>
+        </motion.button>
+      </motion.nav>
 
       <div className="absolute inset-0 flex flex-col justify-center items-center z-10 px-4">
         <div className="text-center max-w-4xl">
-          <h1
+          <motion.h1
             className="text-8xl md:text-9xl mb-4 select-none"
             style={{
               fontFamily: "'Square Game', sans-serif",
@@ -40,30 +54,52 @@ export default function Home() {
               WebkitTextFillColor: "transparent",
               filter: "drop-shadow(0 0 15px rgba(0, 255, 255, 0.4))",
             }}
+            initial={{ opacity: 0, y: 50 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 1, delay: 0.3 }}
           >
             Neon Orbit
-          </h1>
+          </motion.h1>
 
-          <p className="text-lg md:text-xl mb-10 opacity-70 tracking-wide max-w-2xl mx-auto">Un espace numérique conçu pour rester en orbite avec votre communauté et vos amis. Créez vos **serveurs**, personnalisez les et discutez !</p>
+          <motion.p
+            className="text-lg md:text-xl mb-10 opacity-70 tracking-wide max-w-2xl mx-auto"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            transition={{ duration: 0.8, delay: 0.6 }}
+          >
+            Un espace numérique conçu pour rester en orbite avec votre communauté et vos amis. Créez vos serveurs, personnalisez les et discutez !
+          </motion.p>
 
-          <div className="flex flex-col sm:flex-row gap-4 justify-center items-center">
-            <button className="group relative w-full sm:w-64 px-8 py-4 bg-cyan-500/10 border border-cyan-500/50 rounded-lg overflow-hidden transition-all hover:bg-cyan-500/20">
-              <span className="relative z-10 font-bold tracking-widest uppercase">Se connecter</span>
-              <div className="absolute inset-0 bg-cyan-500 mix-blend-overlay opacity-0 group-hover:opacity-20 transition-opacity"></div>
-            </button>
+          <motion.div
+            className="flex flex-col sm:flex-row gap-4 justify-center items-center"
+            initial={{ opacity: 0, y: 30 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.8, delay: 0.8 }}
+          >
+            <Link href="/login" className="w-full sm:w-64">
+              <Button variant="primary">
+                Se connecter
+              </Button>
+            </Link>
             
-            <button className="group relative w-full sm:w-64 px-8 py-4 bg-white/5 border border-white/10 backdrop-blur-md rounded-lg overflow-hidden transition-all hover:bg-white/10">
-              <span className="relative z-10 font-bold tracking-widest uppercase">S'inscrire</span>
-              <div className="absolute inset-0 bg-white mix-blend-overlay opacity-0 group-hover:opacity-10 transition-opacity"></div>
-            </button>
-          </div>
+            <Link href="/register" className="w-full sm:w-64">
+              <Button variant="secondary">
+                S'inscrire
+              </Button>
+            </Link>
+          </motion.div>
         </div>
       </div>
 
-      <div className="hidden sm:flex absolute bottom-6 w-full px-10 justify-between items-center z-20 opacity-40 text-[10px] uppercase tracking-[0.3em]">
+      <motion.div
+        className="hidden sm:flex absolute bottom-6 w-full px-10 justify-between items-center z-20 opacity-40 text-[10px] uppercase tracking-[0.3em]"
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        transition={{ duration: 0.5, delay: 1 }}
+      >
         <div>System Status: <span className="text-cyan-400 animate-pulse">Online</span></div>
         <div>v1.0 // Built for the future</div>
-      </div>
+      </motion.div>
     </main>
   );
 }

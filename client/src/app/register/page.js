@@ -1,0 +1,92 @@
+'use client';
+
+import { useState } from 'react';
+import { motion } from 'motion/react';
+import Link from 'next/link';
+import Image from 'next/image';
+import Input from '@/components/Input';
+import Button from '@/components/Button';
+
+export default function Register() {
+  const [email, setEmail] = useState('');
+  const [username, setUsername] = useState('');
+  const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [avatar, setAvatar] = useState(null);
+  const [avatarPreview, setAvatarPreview] = useState(null);
+
+  const handleAvatarChange = (e) => {
+    const file = e.target.files[0];
+    if (file) {
+      setAvatar(file);
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        setAvatarPreview(reader.result);
+      };
+      reader.readAsDataURL(file);
+    }
+  };
+
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    if (password !== confirmPassword) {
+      alert('Les mots de passe ne correspondent pas');
+      return;
+    }
+    console.log('Register:', { email, username, password, avatar });
+  };
+
+  return (
+    <main className="w-full h-full relative overflow-auto">      
+      <div className="absolute inset-0 flex items-center justify-center z-10 px-4 py-10 min-h-screen">
+          <motion.div
+          className="w-full max-w-md my-auto"
+          initial={{ opacity: 0, y: 50 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.8 }}
+        >
+          <div className="bg-black/40 backdrop-blur-xl border border-white/10 rounded-2xl p-8 shadow-2xl">
+            <motion.div className="text-center mb-8" initial={{opacity: 0}} animate={{opacity: 1}} transition={{delay: 0.2}}>
+                <Link href="/">
+                  <div className="w-16 h-16 mx-auto mb-4 bg-gradient-to-r from-fuchsia-500 via-cyan-500 to-indigo-500 cursor-pointer" style={{maskImage: "url('/logo.png')", WebkitMaskImage: "url('/logo.png')", maskSize: "contain", WebkitMaskSize: "contain", maskRepeat: "no-repeat", WebkitMaskRepeat: "no-repeat", filter: "drop-shadow(0 0 10px rgba(0, 255, 255, 0.5))"}} />
+                </Link>
+                <h1 className="text-4xl mb-2" style={{fontFamily: "'Square Game', sans-serif", backgroundImage: "linear-gradient(90deg, #ff00ff, #00ffff, #9d00ff)", backgroundClip: "text", WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent"}}>Inscription</h1>
+                <p className="text-white/50 text-sm">Rejoignez votre orbite</p>
+            </motion.div>
+
+            <motion.form onSubmit={handleSubmit} className="space-y-6" initial={{opacity: 0}} animate={{opacity: 1}} transition={{delay: 0.4}}>
+              <div className="flex flex-col items-center space-y-4">
+                <input type="file" id="avatar-upload" accept="image/*" onChange={handleAvatarChange} className="hidden" />
+                <label htmlFor="avatar-upload" className="w-28 h-28 rounded-full bg-white/5 border border-white/10 overflow-hidden flex items-center justify-center cursor-pointer hover:scale-110 transition-transform duration-300 group">
+                  {avatarPreview ? (
+                    <Image src={avatarPreview} alt="Avatar preview" width={112} height={112} className="w-full h-full object-cover" />
+                  ) : (
+                    <div className="flex flex-col items-center text-white/20 group-hover:text-cyan-400 transition-colors">
+                      <span className="text-2xl">+</span>
+                    </div>
+                  )}
+                </label>
+
+                <div className="text-center">
+                  <label htmlFor="avatar-upload" className="block text-sm font-bold tracking-widest uppercase text-cyan-400 hover:text-cyan-300 cursor-pointer transition-colors">
+                    Ajouter une photo de profil
+                  </label>
+                  <p className="text-xs text-white/30 mt-1 max-w-[280px] leading-tight">
+                    Facultatif - Une photo par défaut sera utilisée si aucune photo n'est choisie
+                  </p>
+                </div>
+              </div>
+
+              <Input label="Email" type="email" placeholder="votre@email.com" value={email} onChange={(e) => setEmail(e.target.value)} required />
+              <Input label="Nom d'utilisateur" type="text" placeholder="neonorbit67" value={username} onChange={(e) => setUsername(e.target.value)} required />
+              <Input label="Mot de passe" type="password" placeholder="••••••••" value={password} onChange={(e) => setPassword(e.target.value)} required />
+              <Input label="Confirmer le mot de passe" type="password" placeholder="••••••••" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} required />
+              <Button type="submit" variant="primary">Créer mon compte</Button>
+              <div className="text-center text-sm text-white/50">Déjà un compte ? <Link href="/login" className="text-cyan-400 hover:text-cyan-300 transition-colors">Se connecter</Link></div>
+            </motion.form>
+          </div>
+        </motion.div>
+      </div>
+    </main>
+  );
+}
