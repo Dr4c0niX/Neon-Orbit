@@ -1,11 +1,7 @@
 use diesel::{prelude::*, result::QueryResult};
 use uuid::Uuid;
 
-use crate::{
-    AppState,
-    models::channel::{Channel, NewChannel, UpdateChannel},
-    schema::channels::dsl::*,
-};
+use crate::{AppState,models::channel::{Channel, NewChannel, UpdateChannel},schema::channels::dsl::*};
 
 
 pub fn get_channels_by_server(
