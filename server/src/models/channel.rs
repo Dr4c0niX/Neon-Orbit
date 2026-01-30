@@ -3,7 +3,7 @@ use diesel::prelude::*;
 use serde::{Deserialize, Serialize};
 
 use crate::schema::channels;
-use crate::models::servers::Server;
+use crate::models::server::Server;
 
 #[derive(Debug,Serialize,Deserialize,Queryable,Identifiable,Selectable,Associations)]
 #[diesel(table_name = channels)]

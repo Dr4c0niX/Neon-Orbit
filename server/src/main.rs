@@ -27,7 +27,7 @@ pub type DbPool = r2d2::Pool<ConnectionManager<PgConnection>>;
 // 2. État partagé de l'application
 #[derive(Clone)]
 pub struct AppState {
-    db: DbPool,
+    pub db: DbPool,
 }
 
 // Définit l'emplacement des migrations

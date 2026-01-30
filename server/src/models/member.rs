@@ -31,8 +31,7 @@ pub struct NewMember {
 }
 
 #[diesel(table_name = members)]
-#[derive(Deserialize, Debug, AsChangeset)] 
-// Aschangeset c'est pour envoyer des UPDATE en sql
+#[derive(Deserialize, Debug, AsChangeset)]  // Aschangeset c'est pour envoyer des UPDATE en sql
 
 pub struct UpdateMember {
     pub role: Option<i32>,
