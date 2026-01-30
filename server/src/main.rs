@@ -2,7 +2,7 @@ mod schema;
 mod models;
 mod repositories;
 mod services;
-mod handlers;
+mod routes;
 
 use axum::{
     routing::get,
@@ -11,6 +11,8 @@ use axum::{
     extract::State,
     http::{HeaderValue, Method}, 
 };
+use axum::routing::post;
+use crate::routes::auth::register;
 use diesel::prelude::*;
 use diesel::r2d2::{self, ConnectionManager};
 use diesel_migrations::{embed_migrations, EmbeddedMigrations, MigrationHarness};
@@ -26,8 +28,8 @@ type DbPool = r2d2::Pool<ConnectionManager<PgConnection>>;
 
 // 2. État partagé de l'application
 #[derive(Clone)]
-struct AppState {
-    db: DbPool,
+pub struct AppState {
+    pub db: DbPool,
 }
 
 // Définit l'emplacement des migrations
@@ -70,6 +72,7 @@ async fn main() {
     // 7. Définit les routes
     let app = Router::new()
         .route("/", get(health_check)) // Route de test
+        .route("/auth/register", post(register)) 
         .layer(cors)
         .with_state(state);
 

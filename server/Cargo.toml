@@ -5,6 +5,7 @@ edition = "2024"
 
 [dependencies]
 rust-s3 = "0.33"
+bcrypt = "0.15"
 
 # Web Framework
 axum = "0.7"
