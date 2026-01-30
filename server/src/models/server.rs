@@ -2,13 +2,14 @@ use uuid::Uuid;
 use diesel::prelude::*;
 use serde::{Deserialize, Serialize};
 use crate::schema::servers;
+use crate::models::user::User;
 
 
 #[derive( Debug,Serialize,Deserialize,Queryable,Identifiable,Selectable,Associations,)]
 #[diesel(table_name = servers)]
 #[diesel(belongs_to(User, foreign_key = owner_id))]
 
-pub struct server {
+pub struct Server {
     pub id: Uuid,
     pub name: String,
     pub icon_url: Option<String>,
