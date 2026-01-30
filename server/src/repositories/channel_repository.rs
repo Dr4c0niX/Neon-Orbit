@@ -4,10 +4,7 @@ use uuid::Uuid;
 use crate::{AppState,models::channel::{Channel, NewChannel, UpdateChannel},schema::channels::dsl::*};
 
 
-pub fn get_channels_by_server(
-    state: &AppState,
-    target_server_id: Uuid,
-) -> QueryResult<Vec<Channel>> {
+pub fn get_channels_by_server(state: &AppState,target_server_id: Uuid,) -> QueryResult<Vec<Channel>> {
     let mut conn = state.db.get()?;
     channels
         .filter(server_id.eq(target_server_id))
@@ -30,11 +27,7 @@ pub fn create_channel(state: &AppState, payload: NewChannel) -> QueryResult<Chan
         .get_result::<Channel>(&mut conn)
 }
 
-pub fn update_channel(
-    state: &AppState,
-    channel_id: Uuid,
-    changes: UpdateChannel,
-) -> QueryResult<Channel> {
+pub fn update_channel(state: &AppState,channel_id: Uuid,changes: UpdateChannel,) -> QueryResult<Channel> {
     let mut conn = state.db.get()?;
     diesel::update(channels.filter(id.eq(channel_id)))
         .set(changes)

@@ -1,17 +1,12 @@
 use diesel::{prelude::*, result::QueryResult};
 use uuid::Uuid;
 
-use crate::{
-    AppState,
-    models::member::{Member, NewMember, UpdateMember},
-    schema::members::dsl::*,
-};
+use crate::{AppState,models::member::{Member, NewMember, UpdateMember},schema::members::dsl::*,};
 
 
-pub fn get_members_by_server(
-    state: &AppState,
-    target_server_id: Uuid,
-) -> QueryResult<Vec<Member>> {
+//manque 
+
+pub fn get_members_by_server( state: &AppState,target_server_id: Uuid,) -> QueryResult<Vec<Member>> {
     let mut conn = state.db.get()?;
     members
         .filter(server_id.eq(target_server_id))

@@ -1,16 +1,9 @@
 use diesel::{prelude::*, result::QueryResult};
 use uuid::Uuid;
 
-use crate::{
-    AppState,
-    models::link::{Link, NewLink, UpdateLink},
-    schema::links::dsl::*,
-};
+use crate::{AppState,models::link::{Link, NewLink, UpdateLink},schema::links::dsl::*,};
 
-pub fn get_links_by_server(
-    state: &AppState,
-    target_server_id: Uuid,
-) -> QueryResult<Vec<Link>> {
+pub fn get_links_by_server(state: &AppState,target_server_id: Uuid,) -> QueryResult<Vec<Link>> {
     let mut conn = state.db.get()?;
     links
         .filter(server_id.eq(target_server_id))
@@ -33,11 +26,7 @@ pub fn create_link(state: &AppState, payload: NewLink) -> QueryResult<Link> {
 }
 
 
-pub fn update_link(
-    state: &AppState,
-    link_id: Uuid,
-    changes: UpdateLink,
-) -> QueryResult<Link> {
+pub fn update_link(state: &AppState,link_id: Uuid,changes: UpdateLink,) -> QueryResult<Link> {
     let mut conn = state.db.get()?;
     diesel::update(links.filter(id.eq(link_id)))
         .set(changes)
