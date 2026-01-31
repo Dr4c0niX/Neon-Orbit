@@ -30,3 +30,6 @@ thiserror = "1.0"
 jsonwebtoken = "9.0"
 argon2 = "0.5"
 rand = "0.8"
+
+# Utiliser pour invalider le tocken de connexion
+once_cell = "1.19"

@@ -2,26 +2,27 @@ use bcrypt::{hash, verify, DEFAULT_COST};
 
 use crate::models::user::{User, NewUser, RegisterRequest, LoginRequest, TokenResponse};
 use crate::repositories::traits::{UserRepository, DbError};
-use crate::services::jwt_service::generate_token;
+use crate::services::traits::{AuthService, AuthError, JwtService};
 
+// ═══════════════════════════════════════════
+// IMPLÉMENTATION
+// ═══════════════════════════════════════════
 
-#[derive(Debug)]
-pub enum AuthError {
-    UsernameAlreadyExists,
-    InvalidCredentials,
-    HashingError,
-    DatabaseError(String),
+pub struct AuthServiceImpl<'a, R: UserRepository, J: JwtService> {
+    repo: &'a mut R,
+    jwt: &'a J,
 }
 
-pub struct AuthService;
+impl<'a, R: UserRepository, J: JwtService> AuthServiceImpl<'a, R, J> {
+    pub fn new(repo: &'a mut R, jwt: &'a J) -> Self {
+        Self { repo, jwt }
+    }
+}
 
-impl AuthService {
-    pub fn register<R: UserRepository>(
-        repo: &mut R,
-        request: RegisterRequest,
-    ) -> Result<User, AuthError> {
+impl<'a, R: UserRepository, J: JwtService> AuthService for AuthServiceImpl<'a, R, J> {
+    fn register(&mut self, request: RegisterRequest) -> Result<User, AuthError> {
         // 1. Vérifier si le username existe déjà
-        let existing = repo
+        let existing = self.repo
             .find_by_username(&request.username)
             .map_err(|e| AuthError::DatabaseError(format!("{:?}", e)))?;
 
@@ -42,19 +43,16 @@ impl AuthService {
         };
 
         // 4. Insérer en BDD
-        repo.create(new_user)
+        self.repo.create(new_user)
             .map_err(|e| match e {
                 DbError::AlreadyExists => AuthError::UsernameAlreadyExists,
                 _ => AuthError::DatabaseError(format!("{:?}", e)),
             })
     }
 
-    pub fn login<R: UserRepository>(
-        repo: &mut R,
-        request: LoginRequest,
-    ) -> Result<TokenResponse, AuthError> {
+    fn login(&mut self, request: LoginRequest) -> Result<TokenResponse, AuthError> {
         // 1. Chercher le user par username
-        let user = repo
+        let user = self.repo
             .find_by_username(&request.username)
             .map_err(|e| AuthError::DatabaseError(format!("{:?}", e)))?
             .ok_or(AuthError::InvalidCredentials)?;
@@ -67,9 +65,10 @@ impl AuthService {
             return Err(AuthError::InvalidCredentials);
         }
 
-        // 3. Génération du JWT pour le tocken de sécurité
-        let token = generate_token(user.id, &user.username)
-            .map_err(|_| AuthError::HashingError)?;
+        // 3. Générer le JWT
+        let token = self.jwt
+            .generate_token(user.id, &user.username)
+            .map_err(|_| AuthError::TokenError)?;
 
         Ok(TokenResponse { token })
     }

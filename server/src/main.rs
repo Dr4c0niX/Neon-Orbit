@@ -12,7 +12,7 @@ use axum::{
     http::{HeaderValue, Method}, 
 };
 use axum::routing::post;
-use crate::routes::auth::{register, login};
+use crate::routes::auth::{register, login, me, logout};
 use diesel::prelude::*;
 use diesel::r2d2::{self, ConnectionManager};
 use diesel_migrations::{embed_migrations, EmbeddedMigrations, MigrationHarness};
@@ -72,8 +72,10 @@ async fn main() {
     // 7. Définit les routes
     let app = Router::new()
         .route("/", get(health_check)) // Route de test
-        .route("/auth/register", post(register)) // Route création de compte
+        .route("/auth/signup", post(register)) // Route création de compte
         .route("/auth/login", post(login)) // Route connection
+        .route("/auth/logout", post(logout)) // Pour se déconnecter 
+        .route("/me", get(me)) // Get current user info
         .layer(cors)
         .with_state(state);
 
