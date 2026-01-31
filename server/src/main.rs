@@ -1,9 +1,17 @@
+mod schema;
+mod models;
+mod repositories;
+mod services;
+mod routes;
+
 use axum::{
     routing::{get, any, delete},
     Router,
     response::Json,
     http::Method,
 };
+use axum::routing::post;
+use crate::routes::auth::{register, login, me, logout};
 use diesel::prelude::*;
 use diesel::r2d2::{self, ConnectionManager};
 use diesel_migrations::{embed_migrations, EmbeddedMigrations, MigrationHarness};

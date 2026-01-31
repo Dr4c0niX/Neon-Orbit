@@ -42,6 +42,8 @@ MONGO_PASSWORD=your_password
 
 MINIO_ROOT_USER=your_user
 MINIO_ROOT_PASSWORD=your_password
+
+JWT_SECRET=jwt_token_de_securiter 
 ```
 
 ### 4. Lancer l'application

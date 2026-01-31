@@ -4,6 +4,7 @@ use crate::AppState;
 
 pub mod messages;
 pub mod ws; 
+pub mod auth;
 
 pub fn create_router(ws_state: SharedState, app_state: AppState) -> Router {
     

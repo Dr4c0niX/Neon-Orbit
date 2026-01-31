@@ -1,0 +1,75 @@
+use bcrypt::{hash, verify, DEFAULT_COST};
+
+use crate::models::user::{User, NewUser, RegisterRequest, LoginRequest, TokenResponse};
+use crate::repositories::traits::{UserRepository, DbError};
+use crate::services::traits::{AuthService, AuthError, JwtService};
+
+// ═══════════════════════════════════════════
+// IMPLÉMENTATION
+// ═══════════════════════════════════════════
+
+pub struct AuthServiceImpl<'a, R: UserRepository, J: JwtService> {
+    repo: &'a mut R,
+    jwt: &'a J,
+}
+
+impl<'a, R: UserRepository, J: JwtService> AuthServiceImpl<'a, R, J> {
+    pub fn new(repo: &'a mut R, jwt: &'a J) -> Self {
+        Self { repo, jwt }
+    }
+}
+
+impl<'a, R: UserRepository, J: JwtService> AuthService for AuthServiceImpl<'a, R, J> {
+    fn register(&mut self, request: RegisterRequest) -> Result<User, AuthError> {
+        // 1. Vérifier si le username existe déjà
+        let existing = self.repo
+            .find_by_username(&request.username)
+            .map_err(|e| AuthError::DatabaseError(format!("{:?}", e)))?;
+
+        if existing.is_some() {
+            return Err(AuthError::UsernameAlreadyExists);
+        }
+
+        // 2. Hasher le mot de passe
+        let hashed_password = hash(&request.password, DEFAULT_COST)
+            .map_err(|_| AuthError::HashingError)?;
+
+        // 3. Créer le NewUser avec le password hashé
+        let new_user = NewUser {
+            first_name: request.first_name,
+            last_name: request.last_name,
+            username: request.username,
+            password: hashed_password,
+        };
+
+        // 4. Insérer en BDD
+        self.repo.create(new_user)
+            .map_err(|e| match e {
+                DbError::AlreadyExists => AuthError::UsernameAlreadyExists,
+                _ => AuthError::DatabaseError(format!("{:?}", e)),
+            })
+    }
+
+    fn login(&mut self, request: LoginRequest) -> Result<TokenResponse, AuthError> {
+        // 1. Chercher le user par username
+        let user = self.repo
+            .find_by_username(&request.username)
+            .map_err(|e| AuthError::DatabaseError(format!("{:?}", e)))?
+            .ok_or(AuthError::InvalidCredentials)?;
+
+        // 2. Vérifier le mot de passe
+        let is_valid = verify(&request.password, &user.password)
+            .map_err(|_| AuthError::HashingError)?;
+
+        if !is_valid {
+            return Err(AuthError::InvalidCredentials);
+        }
+
+        // 3. Générer le JWT
+        let token = self.jwt
+            .generate_token(user.id, &user.username)
+            .map_err(|_| AuthError::TokenError)?;
+
+        Ok(TokenResponse { token })
+    }
+}
