@@ -47,3 +47,9 @@ bcrypt = "0.15"
 
 # Rand : Générateur d'aléatoire cryptographiquement sûr. 
 rand = "0.8"
+
+[dev-dependencies]
+# Client WebSocket pour les tests
+tokio-tungstenite = "0.21"
+# Pour parser l'URL locale du test
+url = "2.5"

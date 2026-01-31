@@ -1,7 +1,9 @@
+use std::pin::Pin;
+use std::future::Future;
 use std::sync::Arc;
 use tokio::sync::broadcast;
-use mongodb::Collection;
-use crate::models::message::Message;
+
+use crate::repositories::message_repository::MessageRepository;
 
 /// STRUCTURE D'ÉTAT (State)
 /// Contient les ressources qui doivent être accessibles par toutes les connexions WebSocket.
@@ -11,20 +13,19 @@ pub struct WsState {
     // String correspond ici au contenu du message brut.
     pub tx: broadcast::Sender<String>,
     
-    // Accès direct à la collection MongoDB pour sauvegarder les messages à la volée.
-    // MongoDB gère sa propre concurrence (thread-safe), donc pas besoin de Mutex ici.
-    pub mongo_collection: Collection<Message>,
+    // On stocke le TRAIT, pas MongoDB directement
+    pub db: Arc<dyn MessageRepository>,
 }
 
 impl WsState {
-    pub fn new(mongo_collection: Collection<Message>) -> Self {
+    pub fn new(db: Arc<dyn MessageRepository>) -> Self {
         // Crée le canal broadcast.
         // Capacity 100 : Taille du tampon. Si un client est trop lent et accumule plus de 100 messages de retard, 
         // il sera déconnecté ou perdra des messages (Lagging).
         let (tx, _rx) = broadcast::channel(100);
         Self { 
             tx,
-            mongo_collection 
+            db 
         }
     }
 }

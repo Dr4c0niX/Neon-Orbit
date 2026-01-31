@@ -12,7 +12,7 @@ use crate::websocket::state::SharedState;
 /// Elle demande à Axum de transformer la connexion HTTP standard en connexion persistante WebSocket.
 pub async fn websocket_handler(
     ws: WebSocketUpgrade,
-    State(state): State<SharedState>, // Récupération de l'état partagé (Arc<WsState>)
+    State(state): State<SharedState>,
 ) -> impl IntoResponse {
     ws.on_upgrade(|socket| handle_socket(socket, state))
 }
@@ -42,7 +42,8 @@ async fn handle_socket(socket: WebSocket, state: SharedState) {
 
     // Clonage pour usage dans la tâche de réception (Arc rend le clonage très "cheap")
     let tx = state.tx.clone();
-    let mongo_collection = state.mongo_collection.clone(); 
+    // On récupère "db" qui est notre interface générique
+    let db = state.db.clone(); 
     
     // 4. Tâche de Réception (Client -> Serveur)
     // Cette tâche écoute ce que l'utilisateur tape et l'envoie.
@@ -50,20 +51,18 @@ async fn handle_socket(socket: WebSocket, state: SharedState) {
         while let Some(Ok(Message::Text(text))) = receiver.next().await {
             // A. Création de l'objet Message
             let new_message = MessageModel {
-                id: None, // MongoDB générera l'ID
+                id: None,
                 content: text.clone(),
                 created_at: Utc::now(),
             };
 
-            // B. Sauvegarde en base (Asynchrone)
-            // On ne bloque pas le serveur pendant l'écriture disque grâce au .await
-            if let Err(e) = mongo_collection.insert_one(new_message, None).await {
-                eprintln!("Erreur sauvegarde Mongo : {}", e);
+            // Utilisation du trait générique
+            // C'est ici que la magie opère : handler.rs ne sait pas que c'est du Mongo.
+            if let Err(e) = db.save_message(new_message).await {
+                // e est maintenant de type DbError, on peut faire un match dessus si on veut
+                eprintln!("Erreur sauvegarde BDD : {:?}", e);
             }
 
-            // C. Broadcast
-            // On envoie le texte dans le canal global `tx`.
-            // Tous les autres clients (via leur `send_task`) recevront ce message.
             let _ = tx.send(text);
         }
     });
