@@ -7,13 +7,12 @@ use url::Url;
 use tokio_tungstenite::connect_async;
 use futures::{SinkExt, StreamExt};
 
-// Import via `crate` (la racine du projet)
 use crate::models::message::Message;
-use crate::repositories::message_repository::{MessageRepository, DbError};
+use crate::repositories::traits::{MessageRepository, DbError};  // <- changé
 use crate::websocket::state::WsState;
 use crate::websocket::handler::websocket_handler;
 
-// --- LE MOCK ---
+/// Mock = fausse implémentation pour les tests (pas de vraie BDD)
 #[derive(Clone)]
 struct MockMessageRepo {
     pub stored_messages: Arc<Mutex<Vec<Message>>>,
@@ -29,8 +28,7 @@ impl MessageRepository for MockMessageRepo {
     fn save_message(&self, message: Message) -> Pin<Box<dyn Future<Output = Result<(), DbError>> + Send + '_>> {
         let stored = self.stored_messages.clone();
         Box::pin(async move {
-            let mut lock = stored.lock().unwrap();
-            lock.push(message);
+            stored.lock().unwrap().push(message);
             Ok(())
         })
     }
@@ -38,6 +36,7 @@ impl MessageRepository for MockMessageRepo {
 
 #[tokio::test]
 async fn test_websocket_chat_internal() {
+    // Setup : mock + état + serveur de test
     let mock_repo = MockMessageRepo::new();
     let verification_ref = mock_repo.stored_messages.clone();
     let ws_state = Arc::new(WsState::new(Arc::new(mock_repo)));
@@ -46,6 +45,7 @@ async fn test_websocket_chat_internal() {
         .route("/ws", any(websocket_handler))
         .with_state(ws_state);
 
+    // Port aléatoire pour éviter les conflits
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let port = listener.local_addr().unwrap().port();
     
@@ -53,13 +53,16 @@ async fn test_websocket_chat_internal() {
         axum::serve(listener, app).await.unwrap();
     });
 
+    // Client de test
     let url = Url::parse(&format!("ws://127.0.0.1:{}/ws", port)).unwrap();
     let (mut socket, _) = connect_async(url).await.expect("Failed to connect");
 
+    // Envoi d'un message
     socket.send(tokio_tungstenite::tungstenite::Message::Text("Hello Unit Test".to_string()))
         .await
         .unwrap();
 
+    // Vérification : message reçu en écho
     let msg = socket.next().await.unwrap().unwrap();
     match msg {
         tokio_tungstenite::tungstenite::Message::Text(text) => {
@@ -68,6 +71,7 @@ async fn test_websocket_chat_internal() {
         _ => panic!("Expected text message"),
     }
     
+    // Vérification : message sauvegardé dans le mock
     tokio::time::sleep(tokio::time::Duration::from_millis(10)).await;
     let db = verification_ref.lock().unwrap();
     assert_eq!(db.len(), 1);

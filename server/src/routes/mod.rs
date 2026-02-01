@@ -1,4 +1,4 @@
-use axum::{Router, routing::{get, delete}};
+use axum::{Router, routing::{get, delete, post}};
 use crate::websocket::state::SharedState;
 use crate::AppState; 
 
@@ -18,14 +18,20 @@ pub fn create_router(ws_state: SharedState, app_state: AppState) -> Router {
         // Messages utilise aussi le repo Mongo (donc WsState pour l'instant)
         // Mais attention, ws_routes a déjà consommé ws_state si on ne le clone pas
         .with_state(ws_state); 
+
+    // 3. Routes d'authentification (utilisent AppState pour Postgres/Diesel)
+    let auth_routes = Router::new()
+        .route("/auth/signup", post(auth::register))
+        .route("/auth/login", post(auth::login))
+        .route("/auth/logout", post(auth::logout))
+        .route("/me", get(auth::me))
+        .with_state(app_state);
         
-    // 3. Router principal (fusion)
+    // 4. Router principal (fusion)
     Router::new()
         .route("/", get(crate::health_check))
         // On fusionne les sous-routeurs au routeur principal
         .merge(ws_routes)
         .merge(message_routes)
-        
-        // Exemple futur pour Postgres
-        // .merge(users::get_router(app_state))
+        .merge(auth_routes)
 }

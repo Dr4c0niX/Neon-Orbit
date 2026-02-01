@@ -1,4 +1,3 @@
-
 // structure User, NewUser, loginrequest, 
 //User → pour lire depuis la BDD (avec Queryable)
 //NewUser → pour insérer dans la BDD (avec Insertable)
@@ -23,8 +22,6 @@ use crate::schema::users;
 #[diesel(table_name = users)]
 pub struct User {
     pub id: Uuid,
-    pub first_name: String,
-    pub last_name: String,
     pub username: String,
     pub password: String,
     pub created_at: DateTime<Utc>,
@@ -35,8 +32,6 @@ pub struct User {
 #[derive(Debug, Insertable)]
 #[diesel(table_name = users)]
 pub struct NewUser {
-    pub first_name: String,
-    pub last_name: String,
     pub username: String,
     pub password: String,
 }
@@ -47,8 +42,6 @@ pub struct NewUser {
 /// Client → Serveur : inscription
 #[derive(Debug, Deserialize)]
 pub struct RegisterRequest {
-    pub first_name: String,
-    pub last_name: String,
     pub username: String,
     pub password: String,
 }

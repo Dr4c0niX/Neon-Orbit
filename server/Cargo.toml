@@ -7,7 +7,6 @@ edition = "2024"
 
 # Socket S3 MinIO
 rust-s3 = "0.33"
-bcrypt = "0.15"
 
 # --- Framework Web & Asynchrone ---
 # Axum : Le framework web (similaire à flask mais en Rust). Il gère le routage et les requêtes HTTP/WS.
@@ -48,14 +47,14 @@ jsonwebtoken = "9.0"
 # Bcrypt pour le hashage de mot de passe
 bcrypt = "0.15"
 
-# Rand : Générateur d'aléatoire cryptographiquement sûr. 
+# Rand : Générateur d'aléatoire cryptographiquement sûr.
 rand = "0.8"
+
+# Once_cell : Pour créer des variables globales lazy (utilisé pour JWT blacklist)
+once_cell = "1.19"
 
 [dev-dependencies]
 # Client WebSocket pour les tests
 tokio-tungstenite = "0.21"
 # Pour parser l'URL locale du test
 url = "2.5"
-
-# Utiliser pour invalider le tocken de connexion
-once_cell = "1.19"

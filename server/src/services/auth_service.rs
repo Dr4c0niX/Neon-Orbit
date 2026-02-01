@@ -36,8 +36,6 @@ impl<'a, R: UserRepository, J: JwtService> AuthService for AuthServiceImpl<'a, R
 
         // 3. Créer le NewUser avec le password hashé
         let new_user = NewUser {
-            first_name: request.first_name,
-            last_name: request.last_name,
             username: request.username,
             password: hashed_password,
         };

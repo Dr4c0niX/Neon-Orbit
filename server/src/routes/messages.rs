@@ -4,12 +4,12 @@ use axum::{
     response::{IntoResponse, Json},
 };
 use serde_json::json;
-use crate::websocket::state::SharedState; // On réutilise le State WebSocket car il contient le Repo
+use crate::websocket::state::SharedState;
 
-/// DELETE /messages/:id
+/// DELETE /messages/:id - Supprime un message par son ID
 pub async fn delete_message(
-    State(state): State<SharedState>,
-    Path(id): Path<String>, // Récupère l'ID dans l'URL
+    State(state): State<SharedState>,  // État partagé (contient la connexion DB)
+    Path(id): Path<String>,            // ID extrait de l'URL
 ) -> impl IntoResponse {
     
     match state.db.delete_message(id).await {
