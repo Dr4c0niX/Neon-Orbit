@@ -44,6 +44,8 @@ diesel::table! {
         #[max_length = 30]
         username -> Varchar,
         #[max_length = 255]
+        email -> Varchar,
+        #[max_length = 255]
         password -> Varchar,
         created_at -> Timestamptz,
         #[max_length = 255]
