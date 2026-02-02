@@ -1,5 +1,5 @@
 use axum::{extract::{Path, State}, http::StatusCode, Json};
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
 use uuid::Uuid;
 
 use crate::AppState;
@@ -10,11 +10,6 @@ use crate::services::link_services;
 #[derive(Deserialize)]
 pub struct CreateLinkBody {
     pub duration: i32,
-}
-
-#[derive(Serialize)]
-pub struct CreateLinkResponse {
-    pub link: Link,
 }
 
 pub async fn create_link_handler(State(state): State<AppState>,Path(server_id): Path<Uuid>,Json(body): Json<CreateLinkBody>,) -> Result<(StatusCode, Json<Link>), StatusCode> {
@@ -33,8 +28,9 @@ pub async fn list_links_handler(State(state): State<AppState>,Path(server_id): P
 
 pub async fn get_link_handler(State(state): State<AppState>,Path(link_id): Path<Uuid>,) -> Result<Json<Link>, StatusCode> {
     match link_services::get_link_by_id(&state, link_id) {
-        Ok(link) => Ok(Json(link)),
-        Err(_) => Err(StatusCode::NOT_FOUND),
+        Ok(Some(link)) => Ok(Json(link)),
+        Ok(None) => Err(StatusCode::NOT_FOUND),
+        Err(_) => Err(StatusCode::INTERNAL_SERVER_ERROR),
     }
 }
 
@@ -49,8 +45,8 @@ pub async fn update_link_handler(State(state): State<AppState>,Path(link_id): Pa
 pub async fn delete_link_handler(State(state): State<AppState>,Path(link_id): Path<Uuid>,
 ) -> Result<StatusCode, StatusCode> {
     match link_services::delete_link(&state, link_id) {
-        Ok(rows) if rows > 0 => Ok(StatusCode::NO_CONTENT),
-        Ok(_) => Err(StatusCode::NOT_FOUND),
+        Ok(true) => Ok(StatusCode::NO_CONTENT),
+        Ok(false) => Err(StatusCode::NOT_FOUND),
         Err(_) => Err(StatusCode::INTERNAL_SERVER_ERROR),
     }
 }

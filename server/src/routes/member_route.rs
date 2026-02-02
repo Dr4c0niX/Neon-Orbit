@@ -34,8 +34,8 @@ pub async fn leave_server_handler(
     let result = member_services::leave_server(&state, server_id, body.user_id);
 
     match result {
-        Ok(rows_affected) if rows_affected > 0 => Ok(StatusCode::NO_CONTENT),
-        Ok(_) => Err(StatusCode::NOT_FOUND), // personne supprimée
+        Ok(true) => Ok(StatusCode::NO_CONTENT),
+        Ok(false) => Err(StatusCode::NOT_FOUND), // personne non trouvée
         Err(_) => Err(StatusCode::INTERNAL_SERVER_ERROR),
     }
 }
