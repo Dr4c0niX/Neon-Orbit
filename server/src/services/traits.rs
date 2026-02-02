@@ -2,6 +2,7 @@ use uuid::Uuid;
 use crate::models::user::{User, RegisterRequest, LoginRequest, TokenResponse};
 use crate::models::server::Server;
 use crate::models::member::Member;
+use crate::models::channel::Channel; // Add this line
 
 // JWT SERVICE TRAIT
 
@@ -102,4 +103,31 @@ pub trait ServerService {
     
     // Met à jour le rôle d'un membre (seul l'owner peut le faire)
     fn update_member_role(&mut self, server_id: Uuid, owner_id: Uuid, target_user_id: Uuid, request: UpdateMemberRoleRequest) -> Result<Member, ServerError>;
+}
+
+// CHANNEL SERVICE TRAIT
+
+#[derive(Debug)]
+pub enum ChannelError {
+    NotFound,
+    Unauthorized,
+    DatabaseError(String),
+}
+
+#[derive(Debug, Clone)]
+pub struct CreateChannelRequest {
+    pub name: String,
+}
+
+#[derive(Debug, Clone)]
+pub struct UpdateChannelRequest {
+    pub name: Option<String>,
+}
+
+pub trait ChannelService {
+    fn create_channel(&mut self, user_id: Uuid, server_id: Uuid, request: CreateChannelRequest) -> Result<Channel, ChannelError>;
+    fn list_server_channels(&mut self, user_id: Uuid, server_id: Uuid) -> Result<Vec<Channel>, ChannelError>;
+    fn get_channel(&mut self, user_id: Uuid, channel_id: Uuid) -> Result<Channel, ChannelError>;
+    fn update_channel(&mut self, user_id: Uuid, channel_id: Uuid, request: UpdateChannelRequest) -> Result<Channel, ChannelError>;
+    fn delete_channel(&mut self, user_id: Uuid, channel_id: Uuid) -> Result<(), ChannelError>;
 }

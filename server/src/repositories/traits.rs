@@ -5,6 +5,7 @@ use crate::models::user::{User, NewUser};
 use crate::models::message::Message;
 use crate::models::server::{Server, NewServer, UpdateServer};
 use crate::models::member::{Member, NewMember, UpdateMember};
+use crate::models::channel::{Channel, NewChannel, UpdateChannel}; // Add this line
 
 // ERREURS DB
 #[derive(Debug)]
@@ -41,6 +42,16 @@ pub trait ServerRepository {
     fn find_by_user(&mut self, user_id: Uuid) -> Result<Vec<Server>, DbError>;
     fn update(&mut self, server_id: Uuid, changes: UpdateServer) -> Result<Server, DbError>;
     fn delete(&mut self, server_id: Uuid) -> Result<bool, DbError>;
+}
+
+// CHANNEL REPOSITORY (Postgres - synchrone)
+
+pub trait ChannelRepository {
+    fn create(&mut self, new_channel: NewChannel) -> Result<Channel, DbError>;
+    fn find_by_id(&mut self, channel_id: Uuid) -> Result<Option<Channel>, DbError>;
+    fn find_by_server(&mut self, server_id: Uuid) -> Result<Vec<Channel>, DbError>;
+    fn update(&mut self, channel_id: Uuid, changes: UpdateChannel) -> Result<Channel, DbError>;
+    fn delete(&mut self, channel_id: Uuid) -> Result<bool, DbError>;
 }
 
 // MEMBER REPOSITORY (Postgres - synchrone)

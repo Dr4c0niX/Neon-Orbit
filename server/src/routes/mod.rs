@@ -6,6 +6,7 @@ pub mod messages;
 pub mod ws; 
 pub mod auth;
 pub mod servers;
+pub mod channels;
 
 pub fn create_router(ws_state: SharedState, app_state: AppState) -> Router {
     
@@ -39,9 +40,18 @@ pub fn create_router(ws_state: SharedState, app_state: AppState) -> Router {
         .route("/servers/:id/leave", delete(servers::leave_server))
         .route("/servers/:id/members", get(servers::list_members))
         .route("/servers/:id/members/:userId", put(servers::update_member_role))
+        .with_state(app_state.clone()); // Ensure clone here if using app_state below
+
+    // 5. Routes channels
+    let channel_routes = Router::new()
+        .route("/servers/:server_id/channels", post(channels::create_channel))
+        .route("/servers/:server_id/channels", get(channels::list_channels))
+        .route("/channels/:id", get(channels::get_channel))
+        .route("/channels/:id", put(channels::update_channel))
+        .route("/channels/:id", delete(channels::delete_channel))
         .with_state(app_state);
-        
-    // 5. Router principal (fusion)
+
+    // 6. Router principal (fusion)
     Router::new()
         .route("/", get(crate::health_check))
         // On fusionne les sous-routeurs au routeur principal
@@ -49,4 +59,5 @@ pub fn create_router(ws_state: SharedState, app_state: AppState) -> Router {
         .merge(message_routes)
         .merge(auth_routes)
         .merge(server_routes)
+        .merge(channel_routes)
 }

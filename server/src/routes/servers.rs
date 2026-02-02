@@ -1,7 +1,7 @@
 use axum::{
     async_trait,
-    extract::{FromRequest, Path, Request, State},
-    http::{HeaderMap, StatusCode},
+    extract::{FromRequestParts, Path, State},
+    http::{request::Parts, StatusCode},
     response::{IntoResponse, Response},
     Json,
 };
@@ -36,18 +36,17 @@ pub struct UpdateMemberRoleDto {
 
 // Extracteur pour obtenir l'user_id à partir du token JWT.
 // Il gère automatiquement la validation du token pour toute route qui l'utilise.
-struct AuthUser(Uuid);
+pub struct AuthUser(pub Uuid);
 
 #[async_trait]
-impl<S> FromRequest<S> for AuthUser
+impl<S> FromRequestParts<S> for AuthUser
 where
     S: Send + Sync,
 {
     type Rejection = Response;
 
-    async fn from_request(req: Request, _state: &S) -> Result<Self, Self::Rejection> {
-        let headers = req.headers();
-        let auth_header = headers
+    async fn from_request_parts(parts: &mut Parts, _state: &S) -> Result<Self, Self::Rejection> {
+        let auth_header = parts.headers
             .get("Authorization")
             .and_then(|v| v.to_str().ok())
             .ok_or_else(|| {
@@ -111,9 +110,16 @@ pub async fn create_server(
     AuthUser(user_id): AuthUser,
     Json(body): Json<CreateServerDto>,
 ) -> impl IntoResponse {
-    let mut conn = state.db.get().map_err(|_| ServerError::DbError)?;
-    let mut server_repo = DieselServerRepository::new(&mut conn);
-    let mut member_repo = DieselMemberRepository::new(&mut conn);
+    let mut conn1 = match state.db.get() {
+        Ok(c) => c,
+        Err(_) => return ServerError::DatabaseError("Connection error".into()).into_response(),
+    };
+    let mut conn2 = match state.db.get() {
+        Ok(c) => c,
+        Err(_) => return ServerError::DatabaseError("Connection error".into()).into_response(),
+    };
+    let mut server_repo = DieselServerRepository::new(&mut conn1);
+    let mut member_repo = DieselMemberRepository::new(&mut conn2);
     let mut service = ServerServiceImpl::new(&mut server_repo, &mut member_repo);
 
     let request = CreateServerRequest {
@@ -132,9 +138,16 @@ pub async fn list_servers(
     State(state): State<AppState>,
     AuthUser(user_id): AuthUser,
 ) -> impl IntoResponse {
-    let mut conn = state.db.get().map_err(|_| ServerError::DbError)?;
-    let mut server_repo = DieselServerRepository::new(&mut conn);
-    let mut member_repo = DieselMemberRepository::new(&mut conn);
+    let mut conn1 = match state.db.get() {
+        Ok(c) => c,
+        Err(_) => return ServerError::DatabaseError("Connection error".into()).into_response(),
+    };
+    let mut conn2 = match state.db.get() {
+        Ok(c) => c,
+        Err(_) => return ServerError::DatabaseError("Connection error".into()).into_response(),
+    };
+    let mut server_repo = DieselServerRepository::new(&mut conn1);
+    let mut member_repo = DieselMemberRepository::new(&mut conn2);
     let mut service = ServerServiceImpl::new(&mut server_repo, &mut member_repo);
 
     match service.list_user_servers(user_id) {
@@ -149,9 +162,16 @@ pub async fn get_server(
     AuthUser(user_id): AuthUser,
     Path(server_id): Path<Uuid>,
 ) -> impl IntoResponse {
-    let mut conn = state.db.get().map_err(|_| ServerError::DbError)?;
-    let mut server_repo = DieselServerRepository::new(&mut conn);
-    let mut member_repo = DieselMemberRepository::new(&mut conn);
+    let mut conn1 = match state.db.get() {
+        Ok(c) => c,
+        Err(_) => return ServerError::DatabaseError("Connection error".into()).into_response(),
+    };
+    let mut conn2 = match state.db.get() {
+        Ok(c) => c,
+        Err(_) => return ServerError::DatabaseError("Connection error".into()).into_response(),
+    };
+    let mut server_repo = DieselServerRepository::new(&mut conn1);
+    let mut member_repo = DieselMemberRepository::new(&mut conn2);
     let mut service = ServerServiceImpl::new(&mut server_repo, &mut member_repo);
 
     match service.get_server(server_id, user_id) {
@@ -167,9 +187,16 @@ pub async fn update_server(
     Path(server_id): Path<Uuid>,
     Json(body): Json<UpdateServerDto>,
 ) -> impl IntoResponse {
-    let mut conn = state.db.get().map_err(|_| ServerError::DbError)?;
-    let mut server_repo = DieselServerRepository::new(&mut conn);
-    let mut member_repo = DieselMemberRepository::new(&mut conn);
+    let mut conn1 = match state.db.get() {
+        Ok(c) => c,
+        Err(_) => return ServerError::DatabaseError("Connection error".into()).into_response(),
+    };
+    let mut conn2 = match state.db.get() {
+        Ok(c) => c,
+        Err(_) => return ServerError::DatabaseError("Connection error".into()).into_response(),
+    };
+    let mut server_repo = DieselServerRepository::new(&mut conn1);
+    let mut member_repo = DieselMemberRepository::new(&mut conn2);
     let mut service = ServerServiceImpl::new(&mut server_repo, &mut member_repo);
 
     let request = UpdateServerRequest {
@@ -189,9 +216,16 @@ pub async fn delete_server(
     AuthUser(user_id): AuthUser,
     Path(server_id): Path<Uuid>,
 ) -> impl IntoResponse {
-    let mut conn = state.db.get().map_err(|_| ServerError::DbError)?;
-    let mut server_repo = DieselServerRepository::new(&mut conn);
-    let mut member_repo = DieselMemberRepository::new(&mut conn);
+    let mut conn1 = match state.db.get() {
+        Ok(c) => c,
+        Err(_) => return ServerError::DatabaseError("Connection error".into()).into_response(),
+    };
+    let mut conn2 = match state.db.get() {
+        Ok(c) => c,
+        Err(_) => return ServerError::DatabaseError("Connection error".into()).into_response(),
+    };
+    let mut server_repo = DieselServerRepository::new(&mut conn1);
+    let mut member_repo = DieselMemberRepository::new(&mut conn2);
     let mut service = ServerServiceImpl::new(&mut server_repo, &mut member_repo);
 
     match service.delete_server(server_id, user_id) {
@@ -206,9 +240,16 @@ pub async fn join_server(
     AuthUser(user_id): AuthUser,
     Path(server_id): Path<Uuid>,
 ) -> impl IntoResponse {
-    let mut conn = state.db.get().map_err(|_| ServerError::DbError)?;
-    let mut server_repo = DieselServerRepository::new(&mut conn);
-    let mut member_repo = DieselMemberRepository::new(&mut conn);
+    let mut conn1 = match state.db.get() {
+        Ok(c) => c,
+        Err(_) => return ServerError::DatabaseError("Connection error".into()).into_response(),
+    };
+    let mut conn2 = match state.db.get() {
+        Ok(c) => c,
+        Err(_) => return ServerError::DatabaseError("Connection error".into()).into_response(),
+    };
+    let mut server_repo = DieselServerRepository::new(&mut conn1);
+    let mut member_repo = DieselMemberRepository::new(&mut conn2);
     let mut service = ServerServiceImpl::new(&mut server_repo, &mut member_repo);
 
     match service.join_server(server_id, user_id) {
@@ -223,9 +264,16 @@ pub async fn leave_server(
     AuthUser(user_id): AuthUser,
     Path(server_id): Path<Uuid>,
 ) -> impl IntoResponse {
-    let mut conn = state.db.get().map_err(|_| ServerError::DbError)?;
-    let mut server_repo = DieselServerRepository::new(&mut conn);
-    let mut member_repo = DieselMemberRepository::new(&mut conn);
+    let mut conn1 = match state.db.get() {
+        Ok(c) => c,
+        Err(_) => return ServerError::DatabaseError("Connection error".into()).into_response(),
+    };
+    let mut conn2 = match state.db.get() {
+        Ok(c) => c,
+        Err(_) => return ServerError::DatabaseError("Connection error".into()).into_response(),
+    };
+    let mut server_repo = DieselServerRepository::new(&mut conn1);
+    let mut member_repo = DieselMemberRepository::new(&mut conn2);
     let mut service = ServerServiceImpl::new(&mut server_repo, &mut member_repo);
 
     match service.leave_server(server_id, user_id) {
@@ -240,9 +288,16 @@ pub async fn list_members(
     AuthUser(user_id): AuthUser,
     Path(server_id): Path<Uuid>,
 ) -> impl IntoResponse {
-    let mut conn = state.db.get().map_err(|_| ServerError::DbError)?;
-    let mut server_repo = DieselServerRepository::new(&mut conn);
-    let mut member_repo = DieselMemberRepository::new(&mut conn);
+    let mut conn1 = match state.db.get() {
+        Ok(c) => c,
+        Err(_) => return ServerError::DatabaseError("Connection error".into()).into_response(),
+    };
+    let mut conn2 = match state.db.get() {
+        Ok(c) => c,
+        Err(_) => return ServerError::DatabaseError("Connection error".into()).into_response(),
+    };
+    let mut server_repo = DieselServerRepository::new(&mut conn1);
+    let mut member_repo = DieselMemberRepository::new(&mut conn2);
     let mut service = ServerServiceImpl::new(&mut server_repo, &mut member_repo);
 
     match service.list_members(server_id, user_id) {
@@ -258,9 +313,16 @@ pub async fn update_member_role(
     Path((server_id, target_user_id)): Path<(Uuid, Uuid)>,
     Json(body): Json<UpdateMemberRoleDto>,
 ) -> impl IntoResponse {
-    let mut conn = state.db.get().map_err(|_| ServerError::DbError)?;
-    let mut server_repo = DieselServerRepository::new(&mut conn);
-    let mut member_repo = DieselMemberRepository::new(&mut conn);
+    let mut conn1 = match state.db.get() {
+        Ok(c) => c,
+        Err(_) => return ServerError::DatabaseError("Connection error".into()).into_response(),
+    };
+    let mut conn2 = match state.db.get() {
+        Ok(c) => c,
+        Err(_) => return ServerError::DatabaseError("Connection error".into()).into_response(),
+    };
+    let mut server_repo = DieselServerRepository::new(&mut conn1);
+    let mut member_repo = DieselMemberRepository::new(&mut conn2);
     let mut service = ServerServiceImpl::new(&mut server_repo, &mut member_repo);
 
     let request = UpdateMemberRoleRequest { role: body.role };
