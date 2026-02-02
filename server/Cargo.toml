@@ -10,7 +10,7 @@ rust-s3 = "0.33"
 
 # --- Framework Web & Asynchrone ---
 # Axum : Le framework web (similaire à flask mais en Rust). Il gère le routage et les requêtes HTTP/WS.
-axum = { version = "0.7", features = ["ws"] } 
+axum = { version = "0.7", features = ["ws", "macros"] } 
 # Tokio : Le moteur d'exécution asynchrone (Runtime). C'est lui qui fait tourner les tâches en parallèle.
 # Sans lui, `async` / `await` ne fonctionne pas.
 tokio = { version = "1", features = ["full"] }

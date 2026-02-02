@@ -1,4 +1,4 @@
-use axum::{Router, routing::{get, delete, post, patch}};
+use axum::{Router, routing::{get, delete, post, put, patch}};
 use crate::websocket::state::SharedState;
 use crate::AppState; 
 
@@ -7,6 +7,8 @@ pub mod ws;
 pub mod auth;
 pub mod member_route;
 pub mod link_route;
+pub mod servers;
+pub mod channels;
 
 pub fn create_router(ws_state: SharedState, app_state: AppState) -> Router {
     
@@ -28,6 +30,28 @@ pub fn create_router(ws_state: SharedState, app_state: AppState) -> Router {
         .route("/auth/logout", post(auth::logout))
         .route("/me", get(auth::me))
         .with_state(app_state.clone());
+
+    // 4. Routes serveurs (utilisent AppState pour Postgres/Diesel)
+    let server_routes = Router::new()
+        .route("/servers", post(servers::create_server))
+        .route("/servers", get(servers::list_servers))
+        .route("/servers/:id", get(servers::get_server))
+        .route("/servers/:id", put(servers::update_server))
+        .route("/servers/:id", delete(servers::delete_server))
+        .route("/servers/:id/join", post(servers::join_server))
+        .route("/servers/:id/leave", delete(servers::leave_server))
+        .route("/servers/:id/members", get(servers::list_members))
+        .route("/servers/:id/members/:userId", put(servers::update_member_role))
+        .with_state(app_state.clone()); // Ensure clone here if using app_state below
+
+    // 5. Routes channels
+    let channel_routes = Router::new()
+        .route("/servers/:server_id/channels", post(channels::create_channel))
+        .route("/servers/:server_id/channels", get(channels::list_channels))
+        .route("/channels/:id", get(channels::get_channel))
+        .route("/channels/:id", put(channels::update_channel))
+        .route("/channels/:id", delete(channels::delete_channel))
+        .with_state(app_state.clone());
     
     // 4. Routes pour members
     let member_routes = Router::new()
@@ -45,14 +69,16 @@ pub fn create_router(ws_state: SharedState, app_state: AppState) -> Router {
         .route("/links/:id", patch(link_route::update_link_handler))
         .route("/links/:id", delete(link_route::delete_link_handler))
         .with_state(app_state.clone());
-        
-    // 4. Router principal (fusion)
+
+    // 6. Router principal (fusion)
     Router::new()
         .route("/", get(crate::health_check))
         // On fusionne les sous-routeurs au routeur principal
         .merge(ws_routes)
         .merge(message_routes)
         .merge(auth_routes)
+        .merge(server_routes)
+        .merge(channel_routes)
         .merge(member_routes)
         .merge(link_routes)
 }
