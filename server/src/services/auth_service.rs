@@ -4,10 +4,6 @@ use crate::models::user::{User, NewUser, RegisterRequest, LoginRequest, TokenRes
 use crate::repositories::traits::{UserRepository, DbError};
 use crate::services::traits::{AuthService, AuthError, JwtService};
 
-// ═══════════════════════════════════════════
-// IMPLÉMENTATION
-// ═══════════════════════════════════════════
-
 pub struct AuthServiceImpl<'a, R: UserRepository, J: JwtService> {
     repo: &'a mut R,
     jwt: &'a J,
@@ -37,7 +33,9 @@ impl<'a, R: UserRepository, J: JwtService> AuthService for AuthServiceImpl<'a, R
         // 3. Créer le NewUser avec le password hashé
         let new_user = NewUser {
             username: request.username,
+             email: request.email,
             password: hashed_password,
+            avatar_url: request.avatar_url,
         };
 
         // 4. Insérer en BDD
@@ -51,7 +49,7 @@ impl<'a, R: UserRepository, J: JwtService> AuthService for AuthServiceImpl<'a, R
     fn login(&mut self, request: LoginRequest) -> Result<TokenResponse, AuthError> {
         // 1. Chercher le user par username
         let user = self.repo
-            .find_by_username(&request.username)
+            .find_by_email(&request.email)
             .map_err(|e| AuthError::DatabaseError(format!("{:?}", e)))?
             .ok_or(AuthError::InvalidCredentials)?;
 

@@ -16,6 +16,14 @@ impl<'a> DieselUserRepository<'a> {
 }
 
 impl<'a> UserRepository for DieselUserRepository<'a> {
+    fn find_by_email(&mut self, email: &str) -> Result<Option<User>, DbError> {
+    let result = users::table
+        .filter(users::email.eq(email))
+        .first::<User>(self.conn)
+        .optional()
+        .map_err(|e| DbError::ConnectionError(e.to_string()))?;
+    Ok(result)
+    }
     fn find_by_username(&mut self, username: &str) -> Result<Option<User>, DbError> {
         let result = users::table
             .filter(users::username.eq(username))

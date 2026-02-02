@@ -14,15 +14,14 @@ use chrono::{DateTime, Utc};
 
 use crate::schema::users;
 
-// STRUCTURES BDD (Diesel)
-// ═══════════════════════════════════════════
-
 /// User complet lu depuis la BDD
 #[derive(Debug, Queryable, Selectable)]
 #[diesel(table_name = users)]
+#[diesel(check_for_backend(diesel::pg::Pg))]
 pub struct User {
     pub id: Uuid,
     pub username: String,
+    pub email: String,
     pub password: String,
     pub created_at: DateTime<Utc>,
     pub avatar_url: Option<String>,
@@ -33,23 +32,24 @@ pub struct User {
 #[diesel(table_name = users)]
 pub struct NewUser {
     pub username: String,
+    pub email: String,
     pub password: String,
+    pub avatar_url: Option<String>,
 }
-
-// STRUCTURES API (JSON)
-// ═══════════════════════════════════════════
 
 /// Client → Serveur : inscription
 #[derive(Debug, Deserialize)]
 pub struct RegisterRequest {
     pub username: String,
+    pub email: String,
     pub password: String,
+     pub avatar_url: Option<String>,
 }
 
 /// Client → Serveur : connexion
 #[derive(Debug, Deserialize)]
 pub struct LoginRequest {
-    pub username: String,
+    pub email: String,
     pub password: String,
 }
 
