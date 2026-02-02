@@ -1,10 +1,12 @@
-use axum::{Router, routing::{get, delete, post}};
+use axum::{Router, routing::{get, delete, post, patch}};
 use crate::websocket::state::SharedState;
 use crate::AppState; 
 
 pub mod messages;
 pub mod ws; 
 pub mod auth;
+pub mod member_route;
+pub mod link_route;
 
 pub fn create_router(ws_state: SharedState, app_state: AppState) -> Router {
     
@@ -25,7 +27,24 @@ pub fn create_router(ws_state: SharedState, app_state: AppState) -> Router {
         .route("/auth/login", post(auth::login))
         .route("/auth/logout", post(auth::logout))
         .route("/me", get(auth::me))
-        .with_state(app_state);
+        .with_state(app_state.clone());
+    
+    // 4. Routes pour members
+    let member_routes = Router::new()
+        .route("/servers/:server_id/members", get(member_route::list_server_members_handler))
+        .route("/servers/:server_id/members/join", post(member_route::join_server_handler))
+        .route("/servers/:server_id/members/leave", post(member_route::leave_server_handler))
+        .route("/servers/:server_id/members/:user_id", post(member_route::update_member_role_handler))
+        .with_state(app_state.clone());
+
+    // 5. Routes pour links
+    let link_routes = Router::new()
+        .route("/servers/:server_id/links", post(link_route::create_link_handler))
+        .route("/servers/:server_id/links", get(link_route::list_links_handler))
+        .route("/links/:id", get(link_route::get_link_handler))
+        .route("/links/:id", patch(link_route::update_link_handler))
+        .route("/links/:id", delete(link_route::delete_link_handler))
+        .with_state(app_state.clone());
         
     // 4. Router principal (fusion)
     Router::new()
@@ -34,4 +53,6 @@ pub fn create_router(ws_state: SharedState, app_state: AppState) -> Router {
         .merge(ws_routes)
         .merge(message_routes)
         .merge(auth_routes)
+        .merge(member_routes)
+        .merge(link_routes)
 }
