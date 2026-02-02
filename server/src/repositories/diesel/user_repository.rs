@@ -16,24 +16,27 @@ impl<'a> DieselUserRepository<'a> {
 }
 
 impl<'a> UserRepository for DieselUserRepository<'a> {
+    // SELECT * FROM users WHERE email = $1 LIMIT 1
     fn find_by_email(&mut self, email: &str) -> Result<Option<User>, DbError> {
-    let result = users::table
-        .filter(users::email.eq(email))
-        .first::<User>(self.conn)
-        .optional()
-        .map_err(|e| DbError::ConnectionError(e.to_string()))?;
-    Ok(result)
+        let result = users::table
+            .filter(users::email.eq(email))
+            .first::<User>(self.conn)
+            .optional()
+            .map_err(|e| DbError::ConnectionError(e.to_string()))?;
+        Ok(result)
     }
+
+    // SELECT * FROM users WHERE username = $1 LIMIT 1
     fn find_by_username(&mut self, username: &str) -> Result<Option<User>, DbError> {
         let result = users::table
             .filter(users::username.eq(username))
             .first::<User>(self.conn)
             .optional()
             .map_err(|e| DbError::ConnectionError(e.to_string()))?;
-
         Ok(result)
     }
 
+    // INSERT INTO users (username, email, password, avatar_url) VALUES ($1, $2, $3, $4)
     fn create(&mut self, new_user: NewUser) -> Result<User, DbError> {
         diesel::insert_into(users::table)
             .values(&new_user)

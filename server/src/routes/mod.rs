@@ -53,13 +53,11 @@ pub fn create_router(ws_state: SharedState, app_state: AppState) -> Router {
         .route("/channels/:id", delete(channels::delete_channel))
         .with_state(app_state.clone());
     
-    // 4. Routes pour members
-    let member_routes = Router::new()
-        .route("/servers/:server_id/members", get(member_route::list_server_members_handler))
-        .route("/servers/:server_id/members/join", post(member_route::join_server_handler))
-        .route("/servers/:server_id/members/leave", post(member_route::leave_server_handler))
-        .route("/servers/:server_id/members/:user_id", post(member_route::update_member_role_handler))
-        .with_state(app_state.clone());
+    // Note: Les routes members sont gérées par server_routes (servers.rs)
+    // join: POST /servers/:id/join
+    // leave: DELETE /servers/:id/leave
+    // list: GET /servers/:id/members
+    // update_role: PUT /servers/:id/members/:userId
 
     // 5. Routes pour links
     let link_routes = Router::new()
@@ -79,6 +77,5 @@ pub fn create_router(ws_state: SharedState, app_state: AppState) -> Router {
         .merge(auth_routes)
         .merge(server_routes)
         .merge(channel_routes)
-        .merge(member_routes)
         .merge(link_routes)
 }

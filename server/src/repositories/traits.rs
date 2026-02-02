@@ -1,15 +1,13 @@
-use std::pin::Pin;
-use std::future::Future;
 use uuid::Uuid;
 use crate::models::user::{User, NewUser};
 use crate::models::message::Message;
-use crate::models::member::{Member, UpdateMember};
-use uuid::Uuid;
-use diesel::QueryResult;
-use diesel::PgConnection;
 use crate::models::server::{Server, NewServer, UpdateServer};
 use crate::models::member::{Member, NewMember, UpdateMember};
 use crate::models::channel::{Channel, NewChannel, UpdateChannel};
+use crate::models::link::{Link, NewLink, UpdateLink};
+
+use std::pin::Pin;
+use std::future::Future;
 
 // ERREURS DB
 #[derive(Debug)]
@@ -69,21 +67,12 @@ pub trait MemberRepository {
     fn delete(&mut self, server_id: Uuid, user_id: Uuid) -> Result<bool, DbError>;
 }
 
-// MEMBER REPOSITORY (Postgres - synchrone)
-pub trait MemberRepository {
-    fn join_server(&self, conn: &mut PgConnection, server_id: Uuid, user_id: Uuid, role: i32) -> QueryResult<Member>;
-    fn leave_server(&self, conn: &mut PgConnection, server_id: Uuid, user_id: Uuid) -> QueryResult<usize>;
-    fn get_server_members(&self, conn: &mut PgConnection, server_id: Uuid) -> QueryResult<Vec<Member>>;
-    fn update_member_role(&self, conn: &mut PgConnection, server_id: Uuid, user_id: Uuid, changes: UpdateMember) -> QueryResult<Member>;
-}
-
 // LINK REPOSITORY (Postgres - synchrone)
-use crate::models::link::{Link, NewLink, UpdateLink};
 
 pub trait LinkRepository {
-    fn create_link(&self, conn: &mut PgConnection, server_id: Uuid, duration: i32) -> QueryResult<Link>;
-    fn get_links_by_server(&self, conn: &mut PgConnection, server_id: Uuid) -> QueryResult<Vec<Link>>;
-    fn get_link_by_id(&self, conn: &mut PgConnection, link_id: Uuid) -> QueryResult<Link>;
-    fn update_link(&self, conn: &mut PgConnection, link_id: Uuid, changes: UpdateLink) -> QueryResult<Link>;
-    fn delete_link(&self, conn: &mut PgConnection, link_id: Uuid) -> QueryResult<usize>;
+    fn create(&mut self, new_link: NewLink) -> Result<Link, DbError>;
+    fn find_by_id(&mut self, link_id: Uuid) -> Result<Option<Link>, DbError>;
+    fn find_by_server(&mut self, server_id: Uuid) -> Result<Vec<Link>, DbError>;
+    fn update(&mut self, link_id: Uuid, changes: UpdateLink) -> Result<Link, DbError>;
+    fn delete(&mut self, link_id: Uuid) -> Result<bool, DbError>;
 }

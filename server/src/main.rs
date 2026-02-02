@@ -7,7 +7,7 @@ mod websocket;
 
 use axum::{
     response::Json,
-    http::{Method, HeaderValue},
+    http::Method,
 };
 use diesel::prelude::*;
 use diesel::r2d2::{self, ConnectionManager};
