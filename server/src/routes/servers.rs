@@ -1,0 +1,272 @@
+use axum::{
+    async_trait,
+    extract::{FromRequest, Path, Request, State},
+    http::{HeaderMap, StatusCode},
+    response::{IntoResponse, Response},
+    Json,
+};
+use serde::Deserialize;
+use uuid::Uuid;
+
+use crate::repositories::diesel::{member_repository::DieselMemberRepository, server_repository::DieselServerRepository};
+use crate::services::jwt_service::{JwtServiceImpl};
+use crate::services::server_services::ServerServiceImpl;
+use crate::services::traits::{
+    CreateServerRequest, JwtService, ServerError, ServerService, UpdateMemberRoleRequest, UpdateServerRequest,
+};
+use crate::AppState;
+
+// DTOs pour les corps de requête
+#[derive(Debug, Deserialize)]
+pub struct CreateServerDto {
+    pub name: String,
+    pub icon_url: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct UpdateServerDto {
+    pub name: Option<String>,
+    pub icon_url: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct UpdateMemberRoleDto {
+    pub role: i32,
+}
+
+// Extracteur pour obtenir l'user_id à partir du token JWT.
+// Il gère automatiquement la validation du token pour toute route qui l'utilise.
+struct AuthUser(Uuid);
+
+#[async_trait]
+impl<S> FromRequest<S> for AuthUser
+where
+    S: Send + Sync,
+{
+    type Rejection = Response;
+
+    async fn from_request(req: Request, _state: &S) -> Result<Self, Self::Rejection> {
+        let headers = req.headers();
+        let auth_header = headers
+            .get("Authorization")
+            .and_then(|v| v.to_str().ok())
+            .ok_or_else(|| {
+                (
+                    StatusCode::UNAUTHORIZED,
+                    Json(serde_json::json!({"error": "En-tête d'autorisation manquant"})),
+                )
+                    .into_response()
+            })?;
+
+        let token = auth_header.strip_prefix("Bearer ").ok_or_else(|| {
+            (
+                StatusCode::UNAUTHORIZED,
+                Json(serde_json::json!({"error": "Format d'autorisation invalide"})),
+            )
+                .into_response()
+        })?;
+
+        let jwt = JwtServiceImpl::new();
+        let claims = jwt.verify_token(token).map_err(|_| {
+            (
+                StatusCode::UNAUTHORIZED,
+                Json(serde_json::json!({"error": "Token invalide ou expiré"})),
+            )
+                .into_response()
+        })?;
+
+        let user_id = Uuid::parse_str(&claims.sub).map_err(|_| {
+            (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                Json(serde_json::json!({"error": "ID utilisateur invalide dans le token"})),
+            )
+                .into_response()
+        })?;
+
+        Ok(AuthUser(user_id))
+    }
+}
+
+// Utilitaire pour convertir les erreurs de service en réponses HTTP.
+impl IntoResponse for ServerError {
+    fn into_response(self) -> Response {
+        let (status, error_message) = match self {
+            ServerError::AlreadyExists => (StatusCode::CONFLICT, "Le serveur existe déjà"),
+            ServerError::NotFound => (StatusCode::NOT_FOUND, "Serveur non trouvé"),
+            ServerError::NotMember => (StatusCode::FORBIDDEN, "Vous n'êtes pas membre de ce serveur"),
+            ServerError::AlreadyMember => (StatusCode::CONFLICT, "Vous êtes déjà membre de ce serveur"),
+            ServerError::Unauthorized => (StatusCode::FORBIDDEN, "Action non autorisée"),
+            ServerError::CannotLeaveAsOwner => (StatusCode::FORBIDDEN, "Le propriétaire ne peut pas quitter son propre serveur."),
+            _ => (StatusCode::INTERNAL_SERVER_ERROR, "Une erreur interne est survenue"),
+        };
+        (status, Json(serde_json::json!({ "error": error_message }))).into_response()
+    }
+}
+
+// --- ROUTES ---
+
+/// POST /servers - Create a new server
+pub async fn create_server(
+    State(state): State<AppState>,
+    AuthUser(user_id): AuthUser,
+    Json(body): Json<CreateServerDto>,
+) -> impl IntoResponse {
+    let mut conn = state.db.get().map_err(|_| ServerError::DbError)?;
+    let mut server_repo = DieselServerRepository::new(&mut conn);
+    let mut member_repo = DieselMemberRepository::new(&mut conn);
+    let mut service = ServerServiceImpl::new(&mut server_repo, &mut member_repo);
+
+    let request = CreateServerRequest {
+        name: body.name,
+        icon_url: body.icon_url,
+    };
+
+    match service.create_server(user_id, request) {
+        Ok(server) => (StatusCode::CREATED, Json(server)).into_response(),
+        Err(e) => e.into_response(),
+    }
+}
+
+/// GET /servers - List user's servers
+pub async fn list_servers(
+    State(state): State<AppState>,
+    AuthUser(user_id): AuthUser,
+) -> impl IntoResponse {
+    let mut conn = state.db.get().map_err(|_| ServerError::DbError)?;
+    let mut server_repo = DieselServerRepository::new(&mut conn);
+    let mut member_repo = DieselMemberRepository::new(&mut conn);
+    let mut service = ServerServiceImpl::new(&mut server_repo, &mut member_repo);
+
+    match service.list_user_servers(user_id) {
+        Ok(servers) => (StatusCode::OK, Json(serde_json::json!({ "servers": servers }))).into_response(),
+        Err(e) => e.into_response(),
+    }
+}
+
+/// GET /servers/{id} - Get server details
+pub async fn get_server(
+    State(state): State<AppState>,
+    AuthUser(user_id): AuthUser,
+    Path(server_id): Path<Uuid>,
+) -> impl IntoResponse {
+    let mut conn = state.db.get().map_err(|_| ServerError::DbError)?;
+    let mut server_repo = DieselServerRepository::new(&mut conn);
+    let mut member_repo = DieselMemberRepository::new(&mut conn);
+    let mut service = ServerServiceImpl::new(&mut server_repo, &mut member_repo);
+
+    match service.get_server(server_id, user_id) {
+        Ok(server) => (StatusCode::OK, Json(server)).into_response(),
+        Err(e) => e.into_response(),
+    }
+}
+
+/// PUT /servers/{id} - Update server
+pub async fn update_server(
+    State(state): State<AppState>,
+    AuthUser(user_id): AuthUser,
+    Path(server_id): Path<Uuid>,
+    Json(body): Json<UpdateServerDto>,
+) -> impl IntoResponse {
+    let mut conn = state.db.get().map_err(|_| ServerError::DbError)?;
+    let mut server_repo = DieselServerRepository::new(&mut conn);
+    let mut member_repo = DieselMemberRepository::new(&mut conn);
+    let mut service = ServerServiceImpl::new(&mut server_repo, &mut member_repo);
+
+    let request = UpdateServerRequest {
+        name: body.name,
+        icon_url: body.icon_url,
+    };
+
+    match service.update_server(server_id, user_id, request) {
+        Ok(server) => (StatusCode::OK, Json(server)).into_response(),
+        Err(e) => e.into_response(),
+    }
+}
+
+/// DELETE /servers/{id} - Delete server
+pub async fn delete_server(
+    State(state): State<AppState>,
+    AuthUser(user_id): AuthUser,
+    Path(server_id): Path<Uuid>,
+) -> impl IntoResponse {
+    let mut conn = state.db.get().map_err(|_| ServerError::DbError)?;
+    let mut server_repo = DieselServerRepository::new(&mut conn);
+    let mut member_repo = DieselMemberRepository::new(&mut conn);
+    let mut service = ServerServiceImpl::new(&mut server_repo, &mut member_repo);
+
+    match service.delete_server(server_id, user_id) {
+        Ok(()) => (StatusCode::OK, Json(serde_json::json!({"message": "Serveur supprimé avec succès"}))).into_response(),
+        Err(e) => e.into_response(),
+    }
+}
+
+/// POST /servers/{id}/join - Join a server
+pub async fn join_server(
+    State(state): State<AppState>,
+    AuthUser(user_id): AuthUser,
+    Path(server_id): Path<Uuid>,
+) -> impl IntoResponse {
+    let mut conn = state.db.get().map_err(|_| ServerError::DbError)?;
+    let mut server_repo = DieselServerRepository::new(&mut conn);
+    let mut member_repo = DieselMemberRepository::new(&mut conn);
+    let mut service = ServerServiceImpl::new(&mut server_repo, &mut member_repo);
+
+    match service.join_server(server_id, user_id) {
+        Ok(member) => (StatusCode::CREATED, Json(member)).into_response(),
+        Err(e) => e.into_response(),
+    }
+}
+
+/// DELETE /servers/{id}/leave - Leave a server
+pub async fn leave_server(
+    State(state): State<AppState>,
+    AuthUser(user_id): AuthUser,
+    Path(server_id): Path<Uuid>,
+) -> impl IntoResponse {
+    let mut conn = state.db.get().map_err(|_| ServerError::DbError)?;
+    let mut server_repo = DieselServerRepository::new(&mut conn);
+    let mut member_repo = DieselMemberRepository::new(&mut conn);
+    let mut service = ServerServiceImpl::new(&mut server_repo, &mut member_repo);
+
+    match service.leave_server(server_id, user_id) {
+        Ok(()) => (StatusCode::OK, Json(serde_json::json!({"message": "Vous avez quitté le serveur avec succès"}))).into_response(),
+        Err(e) => e.into_response(),
+    }
+}
+
+/// GET /servers/{id}/members - List server members
+pub async fn list_members(
+    State(state): State<AppState>,
+    AuthUser(user_id): AuthUser,
+    Path(server_id): Path<Uuid>,
+) -> impl IntoResponse {
+    let mut conn = state.db.get().map_err(|_| ServerError::DbError)?;
+    let mut server_repo = DieselServerRepository::new(&mut conn);
+    let mut member_repo = DieselMemberRepository::new(&mut conn);
+    let mut service = ServerServiceImpl::new(&mut server_repo, &mut member_repo);
+
+    match service.list_members(server_id, user_id) {
+        Ok(members) => (StatusCode::OK, Json(serde_json::json!({ "members": members }))).into_response(),
+        Err(e) => e.into_response(),
+    }
+}
+
+/// PUT /servers/{id}/members/{userId} - Update member role
+pub async fn update_member_role(
+    State(state): State<AppState>,
+    AuthUser(user_id): AuthUser,
+    Path((server_id, target_user_id)): Path<(Uuid, Uuid)>,
+    Json(body): Json<UpdateMemberRoleDto>,
+) -> impl IntoResponse {
+    let mut conn = state.db.get().map_err(|_| ServerError::DbError)?;
+    let mut server_repo = DieselServerRepository::new(&mut conn);
+    let mut member_repo = DieselMemberRepository::new(&mut conn);
+    let mut service = ServerServiceImpl::new(&mut server_repo, &mut member_repo);
+
+    let request = UpdateMemberRoleRequest { role: body.role };
+
+    match service.update_member_role(server_id, user_id, target_user_id, request) {
+        Ok(member) => (StatusCode::OK, Json(member)).into_response(),
+        Err(e) => e.into_response(),
+    }
+}

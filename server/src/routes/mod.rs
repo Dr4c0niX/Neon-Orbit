@@ -1,10 +1,11 @@
-use axum::{Router, routing::{get, delete, post}};
+use axum::{Router, routing::{get, delete, post, put}};
 use crate::websocket::state::SharedState;
 use crate::AppState; 
 
 pub mod messages;
 pub mod ws; 
 pub mod auth;
+pub mod servers;
 
 pub fn create_router(ws_state: SharedState, app_state: AppState) -> Router {
     
@@ -25,13 +26,27 @@ pub fn create_router(ws_state: SharedState, app_state: AppState) -> Router {
         .route("/auth/login", post(auth::login))
         .route("/auth/logout", post(auth::logout))
         .route("/me", get(auth::me))
+        .with_state(app_state.clone());
+
+    // 4. Routes serveurs (utilisent AppState pour Postgres/Diesel)
+    let server_routes = Router::new()
+        .route("/servers", post(servers::create_server))
+        .route("/servers", get(servers::list_servers))
+        .route("/servers/:id", get(servers::get_server))
+        .route("/servers/:id", put(servers::update_server))
+        .route("/servers/:id", delete(servers::delete_server))
+        .route("/servers/:id/join", post(servers::join_server))
+        .route("/servers/:id/leave", delete(servers::leave_server))
+        .route("/servers/:id/members", get(servers::list_members))
+        .route("/servers/:id/members/:userId", put(servers::update_member_role))
         .with_state(app_state);
         
-    // 4. Router principal (fusion)
+    // 5. Router principal (fusion)
     Router::new()
         .route("/", get(crate::health_check))
         // On fusionne les sous-routeurs au routeur principal
         .merge(ws_routes)
         .merge(message_routes)
         .merge(auth_routes)
+        .merge(server_routes)
 }

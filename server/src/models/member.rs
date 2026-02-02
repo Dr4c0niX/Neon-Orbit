@@ -7,12 +7,11 @@ use crate::schema::members;
 use crate::models::{server::Server, user::User};
 
 
+#[derive(Serialize, Deserialize, Queryable, Identifiable, Selectable, Associations, Debug)]
 #[diesel(table_name = members)]
 #[diesel(primary_key(server_id, user_id))]
 #[diesel(belongs_to(Server))]
 #[diesel(belongs_to(User))]
-#[derive(Serialize, Deserialize, Queryable, Identifiable, Selectable, Associations, Debug)]
-
 pub struct Member {
     pub server_id: Uuid,
     pub user_id: Uuid,
@@ -20,9 +19,8 @@ pub struct Member {
     pub joined_date: DateTime<Utc>,
 }
 
-#[diesel(table_name = members)]
 #[derive(Deserialize, Insertable, Debug)]
-
+#[diesel(table_name = members)]
 pub struct NewMember {
     pub server_id: Uuid,
     pub user_id: Uuid,
@@ -30,9 +28,8 @@ pub struct NewMember {
     pub joined_date: DateTime<Utc>,
 }
 
+#[derive(Deserialize, Debug, AsChangeset)]
 #[diesel(table_name = members)]
-#[derive(Deserialize, Debug, AsChangeset)]  // Aschangeset c'est pour envoyer des UPDATE en sql
-
 pub struct UpdateMember {
     pub role: Option<i32>,
 }
