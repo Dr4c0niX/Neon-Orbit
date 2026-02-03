@@ -1,18 +1,53 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { motion } from 'motion/react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import Input from '@/components/Input';
 import Button from '@/components/Button';
+import { useAuth } from '@/context/AuthContext';
 
 export default function Login() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [error, setError] = useState('');
+  const [isLoading, setIsLoading] = useState(false);  
+  const { login, user, loading } = useAuth();
+  const router = useRouter();
 
-  const handleSubmit = (e) => {
+  // Redirection si déjà connecté
+  useEffect(() => {
+    if (!loading && user) {
+      router.push('/home');
+    }
+  }, [user, loading, router]);
+
+  if (loading || user) {
+    return (
+      <div className="w-full h-full flex items-center justify-center bg-black z-50">
+        <div className="w-12 h-12 border-4 border-cyan-500/20 border-t-cyan-500 rounded-full animate-spin"></div>
+      </div>
+    );
+  }
+
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    console.log('Login:', { email, password });
+    setError('');
+    setIsLoading(true);
+
+    try {
+      await login(email, password);
+      router.push('/home');
+    } catch (err) {
+      if (err.message)  {
+        setError('Email ou mot de passe incorrect');
+      } else {
+        setError('Erreur lors de la connexion');
+      }
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   return (
@@ -60,6 +95,16 @@ export default function Login() {
               <p className="text-white/50 text-sm">Connectez-vous à votre orbite</p>
             </motion.div>
 
+            {error && (
+              <motion.div 
+                className="mb-4 p-3 bg-red-500/20 border border-red-500/50 rounded-lg text-red-400 text-sm text-center"
+                initial={{ opacity: 0, scale: 0.9 }}
+                animate={{ opacity: 1, scale: 1 }}
+              >
+                {error}
+              </motion.div>
+            )}
+
             <motion.form
               onSubmit={handleSubmit}
               className="space-y-6"
@@ -85,8 +130,8 @@ export default function Login() {
                 required
               />
 
-              <Button type="submit" variant="primary">
-                Se connecter
+              <Button type="submit" variant="primary" disabled={isLoading}>
+                {isLoading ? 'Connexion...' : 'Se connecter'}
               </Button>
 
               <div className="text-center text-sm text-white/50">

@@ -3,8 +3,11 @@
 import { motion } from "motion/react";
 import Link from "next/link";
 import Button from "@/components/Button";
+import { useAuth } from "@/context/AuthContext";
 
 export default function Home() {
+  const { user } = useAuth();
+
   return (
     <main className="w-full h-full relative overflow-hidden">
       <motion.nav
@@ -36,7 +39,7 @@ export default function Home() {
           animate={{ scale: 1 }}
           transition={{ duration: 0.5, delay: 0.5 }}
         >
-          <Link href="/home">
+          <Link href={user ? "/home" : "/login"}>
             Open Orbit
           </Link>
         </motion.button>
