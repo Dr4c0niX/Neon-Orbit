@@ -48,11 +48,11 @@ impl<'a, R: UserRepository, J: JwtService> AuthService for AuthServiceImpl<'a, R
     }
 
     fn login(&mut self, request: LoginRequest) -> Result<TokenResponse, AuthError> {
-        // 1. Chercher le user par username
+        // 1. Chercher le user par email
         let user = self.repo
             .find_by_email(&request.email)
             .map_err(|e| AuthError::DatabaseError(format!("{:?}", e)))?
-            .ok_or(AuthError::InvalidCredentials)?;
+            .ok_or(AuthError::UserNotFound)?;
 
         // 2. Vérifier le mot de passe
         let is_valid = verify(&request.password, &user.password)

@@ -128,16 +128,17 @@ pub async fn login(
     match auth_service.login(request) {
         Ok(token_response) => (
             StatusCode::OK,
-            Json(serde_json::json!({
-                "token": token_response.token
-            }))
+            Json(serde_json::json!({ "token": token_response.token }))
+        ).into_response(),
+
+        Err(AuthError::UserNotFound) => (
+            StatusCode::NOT_FOUND,
+            Json(serde_json::json!({ "error": "Account not found" }))
         ).into_response(),
 
         Err(AuthError::InvalidCredentials) => (
             StatusCode::UNAUTHORIZED,
-            Json(serde_json::json!({
-                "error": "Invalid username or password"
-            }))
+            Json(serde_json::json!({ "error": "Invalid password" }))
         ).into_response(),
 
         Err(_) => (
