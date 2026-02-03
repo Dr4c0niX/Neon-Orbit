@@ -1,10 +1,10 @@
-use uuid::Uuid;
-use chrono::{DateTime, Utc};
+use chrono::DateTime;
 use diesel::prelude::*;
 use serde::{Deserialize, Serialize};
+use uuid::Uuid;
 
-use crate::schema::members;
 use crate::models::{server::Server, user::User};
+use crate::schema::members;
 
 
 #[derive(Serialize, Deserialize, Queryable, Identifiable, Selectable, Associations, Debug)]
@@ -16,7 +16,7 @@ pub struct Member {
     pub server_id: Uuid,
     pub user_id: Uuid,
     pub role: i32,
-    pub joined_date: DateTime<Utc>,
+    pub joined_date: DateTime<chrono::Utc>,
 }
 
 #[derive(Deserialize, Insertable, Debug)]
@@ -25,7 +25,7 @@ pub struct NewMember {
     pub server_id: Uuid,
     pub user_id: Uuid,
     pub role: i32,
-    pub joined_date: DateTime<Utc>,
+    pub joined_date: DateTime<chrono::Utc>,
 }
 
 #[derive(Deserialize, Debug, AsChangeset)]
