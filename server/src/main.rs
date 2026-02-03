@@ -23,6 +23,10 @@ use websocket::state::WsState;
 use repositories::message_repository::MongoRepo;
 use models::message::Message;
 
+use s3::bucket::Bucket;
+use s3::creds::Credentials;
+use s3::region::Region;
+
 /// Pool de connexions PostgreSQL (réutilisation des connexions)
 pub type DbPool = r2d2::Pool<ConnectionManager<PgConnection>>;
 
@@ -30,6 +34,7 @@ pub type DbPool = r2d2::Pool<ConnectionManager<PgConnection>>;
 #[derive(Clone)]
 pub struct AppState { 
     pub db: DbPool,
+    pub bucket: Bucket,
 }
 
 /// Migrations SQL embarquées dans le binaire
@@ -62,8 +67,25 @@ async fn main() {
     let mongo_db = mongo_client.database("chat_app"); 
     let messages_collection = mongo_db.collection::<Message>("messages");
 
-    // --- États applicatifs ---
-    let state = AppState { db: pool };
+    // Configuration MinIO
+    let s3_endpoint = env::var("S3_ENDPOINT").expect("S3_ENDPOINT must be set");
+    let s3_access_key = env::var("S3_ACCESS_KEY").expect("S3_ACCESS_KEY must be set");
+    let s3_secret_key = env::var("S3_SECRET_KEY").expect("S3_SECRET_KEY must be set");
+    let s3_bucket_name = env::var("S3_BUCKET_NAME").expect("S3_BUCKET_NAME must be set");
+
+    let region = Region::Custom {
+        region: "us-east-1".to_owned(),
+        endpoint: s3_endpoint,
+    };
+    let credentials = Credentials::new(Some(&s3_access_key), Some(&s3_secret_key), None, None, None).unwrap();
+    
+    // Création du bucket avec path-style (requis pour MinIO)
+    let bucket = Bucket::new(&s3_bucket_name, region, credentials)
+        .expect("Failed to create bucket reference")
+        .with_path_style();
+
+    // États applicatifs
+    let state = AppState { db: pool, bucket };
 
     let mongo_repo = MongoRepo { collection: messages_collection };
     // Arc = partage entre toutes les connexions

@@ -1,5 +1,6 @@
 use diesel::prelude::*;
 use diesel::PgConnection;
+use uuid::Uuid;
 
 use crate::models::user::{User, NewUser};
 use crate::repositories::traits::{UserRepository, DbError};
@@ -47,5 +48,23 @@ impl<'a> UserRepository for DieselUserRepository<'a> {
                 ) => DbError::AlreadyExists,
                 _ => DbError::ConnectionError(e.to_string()),
             })
+    }
+
+    // SELECT * FROM users WHERE id = $1 LIMIT 1
+    fn find_by_id(&mut self, id: Uuid) -> Result<Option<User>, DbError> {
+        let result = users::table
+            .filter(users::id.eq(id))
+            .first::<User>(self.conn)
+            .optional()
+            .map_err(|e| DbError::ConnectionError(e.to_string()))?;
+        Ok(result)
+    }
+
+    // UPDATE users SET avatar_url = $1 WHERE id = $2
+    fn update_avatar(&mut self, user_id: Uuid, avatar_url: &str) -> Result<User, DbError> {
+        diesel::update(users::table.find(user_id))
+            .set(users::avatar_url.eq(avatar_url))
+            .get_result::<User>(self.conn)
+            .map_err(|e| DbError::ConnectionError(e.to_string()))
     }
 }

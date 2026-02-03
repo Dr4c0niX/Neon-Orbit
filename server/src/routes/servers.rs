@@ -1,6 +1,6 @@
 use axum::{
     async_trait,
-    extract::{FromRequestParts, Path, State},
+    extract::{FromRequestParts, Path, State, Multipart}, 
     http::{request::Parts, StatusCode},
     response::{IntoResponse, Response},
     Json,
@@ -104,32 +104,78 @@ impl IntoResponse for ServerError {
 
 // --- ROUTES ---
 
-/// POST /servers - Create a new server
+/// POST /servers - Create a new server (avec upload d'image optionnel + default)
 pub async fn create_server(
     State(state): State<AppState>,
     AuthUser(user_id): AuthUser,
-    Json(body): Json<CreateServerDto>,
+    mut multipart: Multipart,
 ) -> impl IntoResponse {
+    let mut name = String::new();
+    let mut icon_url = None;
+
+    while let Some(field) = multipart.next_field().await.unwrap_or(None) {
+        let field_name = field.name().unwrap_or("").to_string();
+
+        if field_name == "file" {
+            let content_type = field.content_type().unwrap_or("application/octet-stream").to_string();
+            let ext = match content_type.as_str() {
+                "image/jpeg" => "jpg",
+                "image/png" => "png",
+                "image/gif" => "gif",
+                "image/webp" => "webp",
+                _ => "bin",
+            };
+
+            let data = field.bytes().await.unwrap_or_default();
+            if !data.is_empty() {
+                let filename = format!("{}.{}", Uuid::new_v4(), ext);
+                let path = format!("server_avatar/{}", filename);
+                
+                if state.bucket.put_object_with_content_type(&path, &data, &content_type).await.is_ok() {
+                    icon_url = Some(format!("/chat-assets/{}", path));
+                }
+            }
+        } else if field_name == "name" {
+            name = field.text().await.unwrap_or_default();
+        }
+    }
+
+    if name.is_empty() {
+        return (StatusCode::BAD_REQUEST, Json(serde_json::json!({"error": "Missing server name"}))).into_response();
+    }
+
+    // Avatar par défaut si aucun n'est fourni
+    if icon_url.is_none() {
+         icon_url = Some("/chat-assets/server_avatar/default.png".to_string());
+    }
+
     let mut conn1 = match state.db.get() {
         Ok(c) => c,
-        Err(_) => return ServerError::DatabaseError("Connection error".into()).into_response(),
+        Err(_) => return (StatusCode::INTERNAL_SERVER_ERROR, "Database connection error").into_response(),
     };
     let mut conn2 = match state.db.get() {
         Ok(c) => c,
-        Err(_) => return ServerError::DatabaseError("Connection error".into()).into_response(),
+        Err(_) => return (StatusCode::INTERNAL_SERVER_ERROR, "Database connection error").into_response(),
     };
     let mut server_repo = DieselServerRepository::new(&mut conn1);
     let mut member_repo = DieselMemberRepository::new(&mut conn2);
     let mut service = ServerServiceImpl::new(&mut server_repo, &mut member_repo);
 
     let request = CreateServerRequest {
-        name: body.name,
-        icon_url: body.icon_url,
+        name,
+        icon_url,
     };
 
     match service.create_server(user_id, request) {
         Ok(server) => (StatusCode::CREATED, Json(server)).into_response(),
-        Err(e) => e.into_response(),
+        Err(ServerError::DatabaseError(msg)) => (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(serde_json::json!({"error": msg})),
+        ).into_response(),
+        Err(_) => (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(serde_json::json!({"error": "Failed to create server"})),
+        ).into_response(),
     }
 }
 
@@ -180,7 +226,7 @@ pub async fn get_server(
     }
 }
 
-/// PUT /servers/{id} - Update server
+/// PUT /servers/{id} - Update server details (Name only, JSON)
 pub async fn update_server(
     State(state): State<AppState>,
     AuthUser(user_id): AuthUser,
@@ -189,11 +235,11 @@ pub async fn update_server(
 ) -> impl IntoResponse {
     let mut conn1 = match state.db.get() {
         Ok(c) => c,
-        Err(_) => return ServerError::DatabaseError("Connection error".into()).into_response(),
+        Err(_) => return (StatusCode::INTERNAL_SERVER_ERROR, "Database connection error").into_response(),
     };
     let mut conn2 = match state.db.get() {
         Ok(c) => c,
-        Err(_) => return ServerError::DatabaseError("Connection error".into()).into_response(),
+        Err(_) => return (StatusCode::INTERNAL_SERVER_ERROR, "Database connection error").into_response(),
     };
     let mut server_repo = DieselServerRepository::new(&mut conn1);
     let mut member_repo = DieselMemberRepository::new(&mut conn2);
@@ -201,12 +247,77 @@ pub async fn update_server(
 
     let request = UpdateServerRequest {
         name: body.name,
-        icon_url: body.icon_url,
+        icon_url: body.icon_url, // Peut être utilisé si on passe une URL string directement
     };
 
     match service.update_server(server_id, user_id, request) {
         Ok(server) => (StatusCode::OK, Json(server)).into_response(),
-        Err(e) => e.into_response(),
+        Err(ServerError::NotFound) => (StatusCode::NOT_FOUND, Json(serde_json::json!({"error": "Server not found"}))).into_response(),
+        Err(ServerError::DatabaseError(msg)) => (StatusCode::INTERNAL_SERVER_ERROR, Json(serde_json::json!({"error": msg}))).into_response(),
+        Err(_) => (StatusCode::INTERNAL_SERVER_ERROR, Json(serde_json::json!({"error": "Failed to update server"}))).into_response(),
+    }
+}
+
+/// PUT /servers/{id}/avatar - Update server avatar (Multipart)
+pub async fn update_server_avatar(
+    State(state): State<AppState>,
+    AuthUser(user_id): AuthUser,
+    Path(server_id): Path<Uuid>,
+    mut multipart: Multipart,
+) -> impl IntoResponse {
+    let mut icon_url = None;
+
+    while let Some(field) = multipart.next_field().await.unwrap_or(None) {
+        let field_name = field.name().unwrap_or("").to_string();
+
+        if field_name == "file" {
+            let content_type = field.content_type().unwrap_or("application/octet-stream").to_string();
+            let ext = match content_type.as_str() {
+                "image/jpeg" => "jpg",
+                "image/png" => "png",
+                "image/gif" => "gif",
+                "image/webp" => "webp",
+                _ => "bin",
+            };
+
+            let data = field.bytes().await.unwrap_or_default();
+            if !data.is_empty() {
+                let filename = format!("{}.{}", Uuid::new_v4(), ext);
+                let path = format!("server_avatar/{}", filename);
+                
+                if state.bucket.put_object_with_content_type(&path, &data, &content_type).await.is_ok() {
+                    icon_url = Some(format!("/chat-assets/{}", path));
+                }
+            }
+        }
+    }
+
+    if icon_url.is_none() {
+        return (StatusCode::BAD_REQUEST, Json(serde_json::json!({"error": "No file uploaded"}))).into_response();
+    }
+
+    let mut conn1 = match state.db.get() {
+        Ok(c) => c,
+        Err(_) => return (StatusCode::INTERNAL_SERVER_ERROR, "Database connection error").into_response(),
+    };
+    let mut conn2 = match state.db.get() {
+        Ok(c) => c,
+        Err(_) => return (StatusCode::INTERNAL_SERVER_ERROR, "Database connection error").into_response(),
+    };
+    let mut server_repo = DieselServerRepository::new(&mut conn1);
+    let mut member_repo = DieselMemberRepository::new(&mut conn2);
+    let mut service = ServerServiceImpl::new(&mut server_repo, &mut member_repo);
+
+    let request = UpdateServerRequest {
+        name: None,
+        icon_url,
+    };
+
+    match service.update_server(server_id, user_id, request) {
+        Ok(server) => (StatusCode::OK, Json(server)).into_response(),
+        Err(ServerError::NotFound) => (StatusCode::NOT_FOUND, Json(serde_json::json!({"error": "Server not found"}))).into_response(),
+        Err(ServerError::DatabaseError(msg)) => (StatusCode::INTERNAL_SERVER_ERROR, Json(serde_json::json!({"error": msg}))).into_response(),
+        Err(_) => (StatusCode::INTERNAL_SERVER_ERROR, Json(serde_json::json!({"error": "Failed to update server avatar"}))).into_response(),
     }
 }
 

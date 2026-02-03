@@ -5,6 +5,7 @@ use crate::AppState;
 pub mod messages;
 pub mod ws; 
 pub mod auth;
+pub mod users;
 pub mod member_route;
 pub mod link_route;
 pub mod servers;
@@ -28,7 +29,8 @@ pub fn create_router(ws_state: SharedState, app_state: AppState) -> Router {
         .route("/auth/signup", post(auth::register))
         .route("/auth/login", post(auth::login))
         .route("/auth/logout", post(auth::logout))
-        .route("/me", get(auth::me))
+        .route("/me", get(users::get_me))
+        .route("/users/avatar", post(users::update_avatar))
         .with_state(app_state.clone());
 
     // 4. Routes serveurs (utilisent AppState pour Postgres/Diesel)
@@ -37,6 +39,7 @@ pub fn create_router(ws_state: SharedState, app_state: AppState) -> Router {
         .route("/servers", get(servers::list_servers))
         .route("/servers/:id", get(servers::get_server))
         .route("/servers/:id", put(servers::update_server))
+        .route("/servers/:id/avatar", put(servers::update_server_avatar))
         .route("/servers/:id", delete(servers::delete_server))
         .route("/servers/:id/join", post(servers::join_server))
         .route("/servers/:id/leave", delete(servers::leave_server))
