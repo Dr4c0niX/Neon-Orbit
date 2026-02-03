@@ -38,6 +38,24 @@ services:
     volumes:
       - minio_data:/data
 
+  createbuckets:
+    image: minio/mc
+    depends_on:
+      - minio
+    entrypoint: >
+      /bin/sh -c "
+      until /usr/bin/mc alias set myminio http://minio:9000 ${MINIO_ROOT_USER} ${MINIO_ROOT_PASSWORD}; do
+        echo 'Waiting for MinIO...'
+        sleep 1
+      done;
+      
+      /usr/bin/mc mb myminio/chat-assets || true;
+      
+      /usr/bin/mc anonymous set public myminio/chat-assets;
+      
+      exit 0;
+      "
+
   # --- Rust Server ---
   server:
     build: ./server

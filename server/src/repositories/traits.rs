@@ -25,7 +25,9 @@ pub enum DbError {
 pub trait UserRepository {
     fn find_by_username(&mut self, username: &str) -> Result<Option<User>, DbError>;
     fn find_by_email(&mut self, email: &str) -> Result<Option<User>, DbError>;
+    fn find_by_id(&mut self, id: Uuid) -> Result<Option<User>, DbError>;
     fn create(&mut self, new_user: NewUser) -> Result<User, DbError>;
+    fn update_avatar(&mut self, user_id: Uuid, avatar_url: &str) -> Result<User, DbError>;
 }
 
 // MESSAGE REPOSITORY (MongoDB - asynchrone)
