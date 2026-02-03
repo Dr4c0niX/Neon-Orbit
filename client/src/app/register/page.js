@@ -68,10 +68,14 @@ export default function Register() {
       await register(email, username, password, null);
       router.push('/home');
     } catch (err) {
-      if (err.message) {
-        setError('Ce nom d\'utilisateur ou email est déjà pris');
+      const serverError = err.response?.data?.error;
+      
+      if (serverError === "Username already exists") {
+        setError("Ce nom d'utilisateur est déjà pris");
+      } else if (serverError === "Email already exists") {
+        setError("Cet email est déjà pris");
       } else {
-        setError('Erreur lors de l\'inscription');
+        setError("Une erreur est survenue lors de l'inscription");
       }
     } finally {
       setIsLoading(false);

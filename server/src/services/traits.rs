@@ -32,6 +32,7 @@ pub trait JwtService {
 #[derive(Debug)]
 pub enum AuthError {
     UsernameAlreadyExists,
+    EmailAlreadyExists,
     InvalidCredentials,
     HashingError,
     DatabaseError(String),

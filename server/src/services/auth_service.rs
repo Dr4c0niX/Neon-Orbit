@@ -18,19 +18,20 @@ impl<'a, R: UserRepository, J: JwtService> AuthServiceImpl<'a, R, J> {
 impl<'a, R: UserRepository, J: JwtService> AuthService for AuthServiceImpl<'a, R, J> {
     fn register(&mut self, request: RegisterRequest) -> Result<User, AuthError> {
         // 1. Vérifier si le username existe déjà
-        let existing = self.repo
-            .find_by_username(&request.username)
-            .map_err(|e| AuthError::DatabaseError(format!("{:?}", e)))?;
-
-        if existing.is_some() {
+        if self.repo.find_by_username(&request.username).map_err(|e| AuthError::DatabaseError(format!("{:?}", e)))?.is_some() {
             return Err(AuthError::UsernameAlreadyExists);
         }
 
-        // 2. Hasher le mot de passe
+        // 2. Vérifier si l'email existe déjà
+        if self.repo.find_by_email(&request.email).map_err(|e| AuthError::DatabaseError(format!("{:?}", e)))?.is_some() {
+            return Err(AuthError::EmailAlreadyExists);
+        }
+
+        // 3. Hasher le mot de passe
         let hashed_password = hash(&request.password, DEFAULT_COST)
             .map_err(|_| AuthError::HashingError)?;
 
-        // 3. Créer le NewUser avec le password hashé
+        // 4. Créer le NewUser avec le password hashé
         let new_user = NewUser {
             username: request.username,
              email: request.email,
@@ -38,7 +39,7 @@ impl<'a, R: UserRepository, J: JwtService> AuthService for AuthServiceImpl<'a, R
             avatar_url: request.avatar_url,
         };
 
-        // 4. Insérer en BDD
+        // 5. Insérer en BDD
         self.repo.create(new_user)
             .map_err(|e| match e {
                 DbError::AlreadyExists => AuthError::UsernameAlreadyExists,

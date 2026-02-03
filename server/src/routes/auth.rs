@@ -37,9 +37,12 @@ pub async fn register(
 
         Err(AuthError::UsernameAlreadyExists) => (
             StatusCode::CONFLICT,
-            Json(serde_json::json!({
-                "error": "Username already exists"
-            }))
+            Json(serde_json::json!({ "error": "Username already exists" }))
+        ).into_response(),
+
+        Err(AuthError::EmailAlreadyExists) => (
+            StatusCode::CONFLICT,
+            Json(serde_json::json!({ "error": "Email already exists" }))
         ).into_response(),
 
         Err(_) => (
