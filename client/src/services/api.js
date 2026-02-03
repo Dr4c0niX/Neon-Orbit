@@ -15,7 +15,16 @@ api.interceptors.request.use((config) => {
 
 export const authApi = {
   async register(payload) {
-    const { data } = await api.post('/auth/signup', payload);
+    const formData = new FormData();
+    formData.append('username', payload.username);
+    formData.append('email', payload.email);
+    formData.append('password', payload.password);
+    
+    if (payload.avatar_url) {
+      formData.append('file', payload.avatar_url);
+    }
+
+    const { data } = await api.post('/auth/signup', formData);
     return data;
   },
 

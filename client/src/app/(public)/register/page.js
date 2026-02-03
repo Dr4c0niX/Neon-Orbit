@@ -14,7 +14,7 @@ export default function Register() {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
-  const [avatar, setAvatar] = useState(null);
+  const [avatar_url, setAvatarUrl] = useState(null);
   const [avatarPreview, setAvatarPreview] = useState(null);
   const [error, setError] = useState('');
   const [isLoading, setIsLoading] = useState(false);
@@ -39,7 +39,7 @@ export default function Register() {
   const handleAvatarChange = (e) => {
     const file = e.target.files[0];
     if (file) {
-      setAvatar(file);
+      setAvatarUrl(file);
       const reader = new FileReader();
       reader.onloadend = () => {
         setAvatarPreview(reader.result);
@@ -65,7 +65,7 @@ export default function Register() {
     setIsLoading(true);
 
     try {
-      await register(email, username, password, null);
+      await register(email, username, password, avatar_url);
       router.push('/home');
     } catch (err) {
       const serverError = err.response?.data?.error;
