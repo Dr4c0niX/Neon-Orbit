@@ -1,0 +1,3 @@
+{
+    "exclude": ["server", "target", "node_modules"]
+}

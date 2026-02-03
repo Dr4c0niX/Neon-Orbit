@@ -3,5 +3,12 @@
     "paths": {
       "@/*": ["./src/*"]
     }
-  }
+  },
+  "exclude": [
+    "node_modules",
+    "../server", 
+    ".next",
+    "out",
+    "build"
+  ]
 }
