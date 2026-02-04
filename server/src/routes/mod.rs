@@ -1,6 +1,7 @@
 use axum::{Router, routing::{get, delete, post, put, patch}};
+use crate::websocket::handler::WsHandlerState;
 use crate::websocket::state::SharedState;
-use crate::AppState; 
+use crate::AppState;
 
 pub mod messages;
 pub mod ws; 
@@ -11,17 +12,18 @@ pub mod link_route;
 pub mod servers;
 pub mod channels;
 
+/// Crée le routeur principal de l'application
 pub fn create_router(ws_state: SharedState, app_state: AppState) -> Router {
-    
-    // 1. WebSocket
-    let ws_routes = ws::get_router(ws_state.clone());
+    // 1. WebSocket - nécessite WsHandlerState (ws_state + db_pool)
+    let ws_handler_state = WsHandlerState {ws_state: ws_state.clone(),db_pool: app_state.db.clone()};
+    let ws_routes = ws::get_router(ws_handler_state);
 
-    // 2. Messages
+    // 2. Messages (suppression via HTTP)
     let message_routes = Router::new()
         .route("/messages/:id", delete(messages::delete_message))
         .with_state(ws_state); 
 
-    // 3. Auth
+    // 3. Auth (inscription, connexion, déconnexion)
     let auth_routes = Router::new()
         .route("/auth/signup", post(auth::register))
         .route("/auth/login", post(auth::login))
@@ -30,7 +32,7 @@ pub fn create_router(ws_state: SharedState, app_state: AppState) -> Router {
         .route("/users/avatar", post(users::update_avatar))
         .with_state(app_state.clone());
 
-    // 4. Servers (CRUD Serveur uniquement)
+    // 4. Servers (CRUD serveurs)
     let server_routes = Router::new()
         .route("/servers", post(servers::create_server))
         .route("/servers", get(servers::list_servers))
@@ -40,7 +42,7 @@ pub fn create_router(ws_state: SharedState, app_state: AppState) -> Router {
         .route("/servers/:id", delete(servers::delete_server))
         .with_state(app_state.clone());
 
-    // 5. Members (Gestion des membres et rôles) -> Déplacé dans member_route
+    // 5. Members (gestion des membres et rôles)
     let member_routes = Router::new()
         .route("/servers/:id/join", post(member_route::join_server))
         .route("/servers/:id/leave", delete(member_route::leave_server))
@@ -48,7 +50,7 @@ pub fn create_router(ws_state: SharedState, app_state: AppState) -> Router {
         .route("/servers/:id/members/:userId", put(member_route::update_member_role))
         .with_state(app_state.clone());
 
-    // 6. Channels
+    // 6. Channels (CRUD channels)
     let channel_routes = Router::new()
         .route("/servers/:server_id/channels", post(channels::create_channel))
         .route("/servers/:server_id/channels", get(channels::list_channels))

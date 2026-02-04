@@ -7,3 +7,4 @@ pub mod channel_services;
 pub mod link_services;
 pub mod user_services;
 pub mod file_service;
+pub mod message_service;
