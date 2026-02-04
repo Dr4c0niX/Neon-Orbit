@@ -8,7 +8,7 @@ use tokio_tungstenite::connect_async;
 use futures::{SinkExt, StreamExt};
 
 use crate::models::message::Message;
-use crate::repositories::traits::{MessageRepository, DbError};  // <- changé
+use crate::repositories::traits::{MessageRepository, DbError};
 use crate::websocket::state::WsState;
 use crate::websocket::handler::websocket_handler;
 
@@ -30,6 +30,20 @@ impl MessageRepository for MockMessageRepo {
         Box::pin(async move {
             stored.lock().unwrap().push(message);
             Ok(())
+        })
+    }
+    fn delete_message(&self, id: String) -> Pin<Box<dyn Future<Output = Result<bool, DbError>> + Send + '_>> {
+        let stored = self.stored_messages.clone();
+        Box::pin(async move {
+            let mut messages = stored.lock().unwrap();
+            if let Some(pos) = messages.iter().position(|m| {
+                m.id.as_ref().map(|oid| oid.to_hex()) == Some(id.clone())
+            }) {
+                messages.remove(pos);
+                Ok(true)
+            } else {
+                Ok(false)
+            }
         })
     }
 }
@@ -76,4 +90,22 @@ async fn test_websocket_chat_internal() {
     let db = verification_ref.lock().unwrap();
     assert_eq!(db.len(), 1);
     assert_eq!(db[0].content, "Hello Unit Test");
+}
+#[tokio::test]
+async fn test_delete_message() {
+    let mock_repo = MockMessageRepo::new();
+    
+    // Crée un message
+    let message = Message {
+        id: Some(mongodb::bson::oid::ObjectId::new()),
+        content: "Test".to_string(),
+        created_at: chrono::Utc::now(), 
+    };
+    
+    let message_id = message.id.as_ref().unwrap().to_hex();
+    mock_repo.save_message(message).await.unwrap();
+    
+    // Test delete
+    let result = mock_repo.delete_message(message_id).await.unwrap();
+    assert!(result);
 }

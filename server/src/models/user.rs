@@ -15,7 +15,7 @@ use chrono::{DateTime, Utc};
 use crate::schema::users;
 
 /// User complet lu depuis la BDD
-#[derive(Debug, Queryable, Selectable)]
+#[derive(Debug, Queryable, Selectable, Clone)]
 #[diesel(table_name = users)]
 #[diesel(check_for_backend(diesel::pg::Pg))]
 pub struct User {

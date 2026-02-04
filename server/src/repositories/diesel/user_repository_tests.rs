@@ -1,0 +1,304 @@
+use crate::models::user::{User, NewUser};
+use crate::repositories::traits::{UserRepository, DbError};
+use std::collections::HashMap;
+use uuid::Uuid;
+use chrono::Utc;
+
+// MOCK - Fausse implémentation du UserRepository
+
+struct MockUserRepository {
+    users: HashMap<String, User>, // Key = username
+    should_fail: bool,
+}
+
+impl MockUserRepository {
+    fn new() -> Self {
+        Self {
+            users: HashMap::new(),
+            should_fail: false,
+        }
+    }
+
+    fn simulate_failure(&mut self) {
+        self.should_fail = true;
+    }
+
+    fn add_user(&mut self, user: User) {
+        self.users.insert(user.username.clone(), user);
+    }
+}
+
+impl UserRepository for MockUserRepository {
+    fn find_by_username(&mut self, username: &str) -> Result<Option<User>, DbError> {
+        if self.should_fail {
+            return Err(DbError::ConnectionError("Simulated DB error".to_string()));
+        }
+        Ok(self.users.get(username).cloned())
+    }
+
+    fn find_by_email(&mut self, email: &str) -> Result<Option<User>, DbError> {
+        if self.should_fail {
+            return Err(DbError::ConnectionError("Simulated DB error".to_string()));
+        }
+        Ok(self.users.values().find(|u| u.email == email).cloned())
+    }
+
+    fn find_by_id(&mut self, id: Uuid) -> Result<Option<User>, DbError> {
+        if self.should_fail {
+            return Err(DbError::ConnectionError("Simulated DB error".to_string()));
+        }
+        Ok(self.users.values().find(|u| u.id == id).cloned())
+    }
+
+    fn create(&mut self, new_user: NewUser) -> Result<User, DbError> {
+        if self.should_fail {
+            return Err(DbError::ConnectionError("Simulated DB error".to_string()));
+        }
+
+        // Vérifie les doublons
+        if self.users.contains_key(&new_user.username) {
+            return Err(DbError::AlreadyExists);
+        }
+
+        if self.users.values().any(|u| u.email == new_user.email) {
+            return Err(DbError::AlreadyExists);
+        }
+
+        // Crée le user
+        let user = User {
+            id: Uuid::new_v4(),
+            username: new_user.username.clone(),
+            email: new_user.email,
+            password: new_user.password,
+            created_at: Utc::now(),
+            avatar_url: new_user.avatar_url,
+        };
+
+        self.users.insert(user.username.clone(), user.clone());
+        Ok(user)
+    }
+
+    fn update_avatar(&mut self, user_id: Uuid, avatar_url: &str) -> Result<User, DbError> {
+        if self.should_fail {
+            return Err(DbError::ConnectionError("Simulated DB error".to_string()));
+        }
+
+        // Trouve l'utilisateur par ID
+        let user = self.users
+            .values_mut()
+            .find(|u| u.id == user_id)
+            .ok_or(DbError::NotFound)?;
+
+        // Met à jour l'avatar
+        user.avatar_url = Some(avatar_url.to_string());
+
+        Ok(user.clone())
+    }
+}
+
+// TESTS - CAS DE SUCCÈS
+
+#[cfg(test)]
+mod success_cases {
+    use super::*;
+
+    #[test]
+    fn test_find_by_username_success() {
+        let mut repo = MockUserRepository::new();
+        
+        let user = User {
+            id: Uuid::new_v4(),
+            username: "testuser".to_string(),
+            email: "test@example.com".to_string(),
+            password: "hashed_password".to_string(),
+            created_at: Utc::now(),
+            avatar_url: None,
+        };
+        
+        repo.add_user(user.clone());
+
+        let result = repo.find_by_username("testuser");
+        
+        assert!(result.is_ok());
+        let found_user = result.unwrap();
+        assert!(found_user.is_some());
+        assert_eq!(found_user.unwrap().username, "testuser");
+    }
+
+    #[test]
+    fn test_find_by_email_success() {
+        let mut repo = MockUserRepository::new();
+        
+        let user = User {
+            id: Uuid::new_v4(),
+            username: "testuser".to_string(),
+            email: "test@example.com".to_string(),
+            password: "hashed_password".to_string(),
+            created_at: Utc::now(),
+            avatar_url: None,
+        };
+        
+        repo.add_user(user.clone());
+
+        let result = repo.find_by_email("test@example.com");
+        
+        assert!(result.is_ok());
+        let found_user = result.unwrap();
+        assert!(found_user.is_some());
+        assert_eq!(found_user.unwrap().email, "test@example.com");
+    }
+
+    #[test]
+    fn test_create_user_success() {
+        let mut repo = MockUserRepository::new();
+        
+        let new_user = NewUser {
+            username: "newuser".to_string(),
+            email: "new@example.com".to_string(),
+            password: "hashed_pass".to_string(),
+            avatar_url: None,
+        };
+
+        let result = repo.create(new_user);
+        
+        assert!(result.is_ok());
+        let created_user = result.unwrap();
+        assert_eq!(created_user.username, "newuser");
+        assert_eq!(created_user.email, "new@example.com");
+    }
+
+    #[test]
+    fn test_create_user_with_avatar() {
+        let mut repo = MockUserRepository::new();
+        
+        let new_user = NewUser {
+            username: "avataruser".to_string(),
+            email: "avatar@example.com".to_string(),
+            password: "hashed_pass".to_string(),
+            avatar_url: Some("https://example.com/avatar.png".to_string()),
+        };
+
+        let result = repo.create(new_user);
+        
+        assert!(result.is_ok());
+        let created_user = result.unwrap();
+        assert_eq!(created_user.avatar_url, Some("https://example.com/avatar.png".to_string()));
+    }
+}
+
+// TESTS - CAS D'ERREUR
+
+#[cfg(test)]
+mod error_cases {
+    use super::*;
+
+    #[test]
+    fn test_find_by_username_not_found() {
+        let mut repo = MockUserRepository::new();
+
+        let result = repo.find_by_username("nonexistent");
+        
+        assert!(result.is_ok());
+        assert!(result.unwrap().is_none());
+    }
+
+    #[test]
+    fn test_find_by_email_not_found() {
+        let mut repo = MockUserRepository::new();
+
+        let result = repo.find_by_email("nonexistent@example.com");
+        
+        assert!(result.is_ok());
+        assert!(result.unwrap().is_none());
+    }
+
+    #[test]
+    fn test_create_user_duplicate_username() {
+        let mut repo = MockUserRepository::new();
+        
+        let user1 = NewUser {
+            username: "duplicate".to_string(),
+            email: "first@example.com".to_string(),
+            password: "hash1".to_string(),
+            avatar_url: None,
+        };
+
+        let user2 = NewUser {
+            username: "duplicate".to_string(),
+            email: "second@example.com".to_string(),
+            password: "hash2".to_string(),
+            avatar_url: None,
+        };
+
+        repo.create(user1).unwrap();
+        let result = repo.create(user2);
+        
+        assert!(result.is_err());
+        assert!(matches!(result.unwrap_err(), DbError::AlreadyExists));
+    }
+
+    #[test]
+    fn test_create_user_duplicate_email() {
+        let mut repo = MockUserRepository::new();
+        
+        let user1 = NewUser {
+            username: "user1".to_string(),
+            email: "duplicate@example.com".to_string(),
+            password: "hash1".to_string(),
+            avatar_url: None,
+        };
+
+        let user2 = NewUser {
+            username: "user2".to_string(),
+            email: "duplicate@example.com".to_string(),
+            password: "hash2".to_string(),
+            avatar_url: None,
+        };
+
+        repo.create(user1).unwrap();
+        let result = repo.create(user2);
+        
+        assert!(result.is_err());
+        assert!(matches!(result.unwrap_err(), DbError::AlreadyExists));
+    }
+
+    #[test]
+    fn test_find_by_username_connection_error() {
+        let mut repo = MockUserRepository::new();
+        repo.simulate_failure();
+
+        let result = repo.find_by_username("testuser");
+        
+        assert!(result.is_err());
+        assert!(matches!(result.unwrap_err(), DbError::ConnectionError(_)));
+    }
+
+    #[test]
+    fn test_find_by_email_connection_error() {
+        let mut repo = MockUserRepository::new();
+        repo.simulate_failure();
+
+        let result = repo.find_by_email("test@example.com");
+        
+        assert!(result.is_err());
+        assert!(matches!(result.unwrap_err(), DbError::ConnectionError(_)));
+    }
+
+    #[test]
+    fn test_create_user_connection_error() {
+        let mut repo = MockUserRepository::new();
+        repo.simulate_failure();
+
+        let new_user = NewUser {
+            username: "testuser".to_string(),
+            email: "test@example.com".to_string(),
+            password: "hashed_pass".to_string(),
+            avatar_url: None,
+        };
+
+        let result = repo.create(new_user);
+        
+        assert!(result.is_err());
+        assert!(matches!(result.unwrap_err(), DbError::ConnectionError(_)));
+    }
+}

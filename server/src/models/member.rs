@@ -7,7 +7,7 @@ use crate::models::{server::Server, user::User};
 use crate::schema::members;
 
 
-#[derive(Serialize, Deserialize, Queryable, Identifiable, Selectable, Associations, Debug)]
+#[derive(Serialize, Deserialize, Queryable, Identifiable, Selectable, Associations, Debug, Clone)]
 #[diesel(table_name = members)]
 #[diesel(primary_key(server_id, user_id))]
 #[diesel(belongs_to(Server))]

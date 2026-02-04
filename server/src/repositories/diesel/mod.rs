@@ -2,3 +2,6 @@ pub mod user_repository;
 pub mod server_repository;
 pub mod member_repository;
 pub mod channel_repository;
+
+#[cfg(test)]
+mod user_repository_tests;
