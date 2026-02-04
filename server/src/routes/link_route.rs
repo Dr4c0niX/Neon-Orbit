@@ -3,8 +3,7 @@ use serde::Deserialize;
 use uuid::Uuid;
 
 use crate::AppState;
-use crate::models::link::Link;
-use crate::models::link::UpdateLink;
+use crate::models::link::{Link, UpdateLink};
 use crate::services::link_services;
 
 #[derive(Deserialize)]

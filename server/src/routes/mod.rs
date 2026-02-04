@@ -13,18 +13,15 @@ pub mod channels;
 
 pub fn create_router(ws_state: SharedState, app_state: AppState) -> Router {
     
-    // 1. On récupère le sous-routeur WebSocket depuis ws.rs
-    // Note : get_router() retourne déjà un router avec le state injecté
+    // 1. WebSocket
     let ws_routes = ws::get_router(ws_state.clone());
 
-    // 2. On configure les routes messages (on pourrait aussi faire un get_router dans messages.rs)
+    // 2. Messages
     let message_routes = Router::new()
         .route("/messages/:id", delete(messages::delete_message))
-        // Messages utilise aussi le repo Mongo (donc WsState pour l'instant)
-        // Mais attention, ws_routes a déjà consommé ws_state si on ne le clone pas
         .with_state(ws_state); 
 
-    // 3. Routes d'authentification (utilisent AppState pour Postgres/Diesel)
+    // 3. Auth
     let auth_routes = Router::new()
         .route("/auth/signup", post(auth::register))
         .route("/auth/login", post(auth::login))
@@ -33,7 +30,7 @@ pub fn create_router(ws_state: SharedState, app_state: AppState) -> Router {
         .route("/users/avatar", post(users::update_avatar))
         .with_state(app_state.clone());
 
-    // 4. Routes serveurs (utilisent AppState pour Postgres/Diesel)
+    // 4. Servers (CRUD Serveur uniquement)
     let server_routes = Router::new()
         .route("/servers", post(servers::create_server))
         .route("/servers", get(servers::list_servers))
@@ -41,13 +38,17 @@ pub fn create_router(ws_state: SharedState, app_state: AppState) -> Router {
         .route("/servers/:id", put(servers::update_server))
         .route("/servers/:id/avatar", put(servers::update_server_avatar))
         .route("/servers/:id", delete(servers::delete_server))
-        .route("/servers/:id/join", post(servers::join_server))
-        .route("/servers/:id/leave", delete(servers::leave_server))
-        .route("/servers/:id/members", get(servers::list_members))
-        .route("/servers/:id/members/:userId", put(servers::update_member_role))
-        .with_state(app_state.clone()); // Ensure clone here if using app_state below
+        .with_state(app_state.clone());
 
-    // 5. Routes channels
+    // 5. Members (Gestion des membres et rôles) -> Déplacé dans member_route
+    let member_routes = Router::new()
+        .route("/servers/:id/join", post(member_route::join_server))
+        .route("/servers/:id/leave", delete(member_route::leave_server))
+        .route("/servers/:id/members", get(member_route::list_members))
+        .route("/servers/:id/members/:userId", put(member_route::update_member_role))
+        .with_state(app_state.clone());
+
+    // 6. Channels
     let channel_routes = Router::new()
         .route("/servers/:server_id/channels", post(channels::create_channel))
         .route("/servers/:server_id/channels", get(channels::list_channels))
@@ -56,13 +57,7 @@ pub fn create_router(ws_state: SharedState, app_state: AppState) -> Router {
         .route("/channels/:id", delete(channels::delete_channel))
         .with_state(app_state.clone());
     
-    // Note: Les routes members sont gérées par server_routes (servers.rs)
-    // join: POST /servers/:id/join
-    // leave: DELETE /servers/:id/leave
-    // list: GET /servers/:id/members
-    // update_role: PUT /servers/:id/members/:userId
-
-    // 5. Routes pour links
+    // 7. Links (Invitations)
     let link_routes = Router::new()
         .route("/servers/:server_id/links", post(link_route::create_link_handler))
         .route("/servers/:server_id/links", get(link_route::list_links_handler))
@@ -71,14 +66,14 @@ pub fn create_router(ws_state: SharedState, app_state: AppState) -> Router {
         .route("/links/:id", delete(link_route::delete_link_handler))
         .with_state(app_state.clone());
 
-    // 6. Router principal (fusion)
+    // 8. Fusion finale
     Router::new()
         .route("/", get(crate::health_check))
-        // On fusionne les sous-routeurs au routeur principal
         .merge(ws_routes)
         .merge(message_routes)
         .merge(auth_routes)
         .merge(server_routes)
+        .merge(member_routes)
         .merge(channel_routes)
         .merge(link_routes)
 }
