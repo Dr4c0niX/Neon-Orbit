@@ -1,53 +1,69 @@
 use uuid::Uuid;
-use chrono::Utc;
 use diesel::prelude::*;
 use diesel::PgConnection;
 
 use crate::models::link::{Link, NewLink, UpdateLink};
-use crate::schema::links::dsl::*;
+use crate::repositories::traits::{LinkRepository, DbError};
+use crate::schema::links;
 
-pub fn create_link(conn: &mut PgConnection, server_id_param: Uuid, duration_param: i32) -> QueryResult<Link> {
-    let new_link = NewLink { server_id: server_id_param, creation_date: Utc::now(), duration: duration_param };
-    diesel::insert_into(links).values(&new_link).get_result::<Link>(conn)
+pub struct DieselLinkRepository<'a> {
+    conn: &'a mut PgConnection,
 }
 
-pub fn get_links_by_server(conn: &mut PgConnection, server_id_param: Uuid) -> QueryResult<Vec<Link>> {
-    links.filter(server_id.eq(server_id_param)).load::<Link>(conn)
+impl<'a> DieselLinkRepository<'a> {
+    pub fn new(conn: &'a mut PgConnection) -> Self {
+        Self { conn }
+    }
 }
 
-pub fn get_link_by_id(conn: &mut PgConnection, link_id_param: Uuid) -> QueryResult<Link> {
-    links.filter(id.eq(link_id_param)).first::<Link>(conn)
-}
-
-pub fn update_link(conn: &mut PgConnection, link_id_param: Uuid, changes: UpdateLink) -> QueryResult<Link> {
-    diesel::update(links.filter(id.eq(link_id_param))).set(&changes).get_result::<Link>(conn)
-}
-
-pub fn delete_link(conn: &mut PgConnection, link_id_param: Uuid) -> QueryResult<usize> {
-    diesel::delete(links.filter(id.eq(link_id_param))).execute(conn)
-}
-
-// Default implementation struct for LinkRepository trait
-pub struct DieselLinkRepository;
-
-impl crate::repositories::traits::LinkRepository for DieselLinkRepository {
-    fn create_link(&self, conn: &mut PgConnection, server_id: Uuid, duration: i32) -> QueryResult<Link> {
-        create_link(conn, server_id, duration)
+impl<'a> LinkRepository for DieselLinkRepository<'a> {
+    // INSERT INTO links (server_id, creation_date, duration) VALUES ($1, $2, $3)
+    fn create(&mut self, new_link: NewLink) -> Result<Link, DbError> {
+        diesel::insert_into(links::table)
+            .values(&new_link)
+            .get_result::<Link>(self.conn)
+            .map_err(|e| match e {
+                diesel::result::Error::DatabaseError(
+                    diesel::result::DatabaseErrorKind::UniqueViolation, _
+                ) => DbError::AlreadyExists,
+                _ => DbError::ConnectionError(e.to_string()),
+            })
     }
 
-    fn get_links_by_server(&self, conn: &mut PgConnection, server_id: Uuid) -> QueryResult<Vec<Link>> {
-        get_links_by_server(conn, server_id)
+    // SELECT * FROM links WHERE id = $1 LIMIT 1
+    fn find_by_id(&mut self, link_id: Uuid) -> Result<Option<Link>, DbError> {
+        let result = links::table
+            .filter(links::id.eq(link_id))
+            .first::<Link>(self.conn)
+            .optional()
+            .map_err(|e| DbError::ConnectionError(e.to_string()))?;
+        Ok(result)
     }
 
-    fn get_link_by_id(&self, conn: &mut PgConnection, link_id: Uuid) -> QueryResult<Link> {
-        get_link_by_id(conn, link_id)
+    // SELECT * FROM links WHERE server_id = $1
+    fn find_by_server(&mut self, server_id_param: Uuid) -> Result<Vec<Link>, DbError> {
+        links::table
+            .filter(links::server_id.eq(server_id_param))
+            .load::<Link>(self.conn)
+            .map_err(|e| DbError::ConnectionError(e.to_string()))
     }
 
-    fn update_link(&self, conn: &mut PgConnection, link_id: Uuid, changes: UpdateLink) -> QueryResult<Link> {
-        update_link(conn, link_id, changes)
+    // UPDATE links SET duration = $1 WHERE id = $2
+    fn update(&mut self, link_id: Uuid, changes: UpdateLink) -> Result<Link, DbError> {
+        diesel::update(links::table.filter(links::id.eq(link_id)))
+            .set(&changes)
+            .get_result::<Link>(self.conn)
+            .map_err(|e| match e {
+                diesel::result::Error::NotFound => DbError::NotFound,
+                _ => DbError::ConnectionError(e.to_string()),
+            })
     }
 
-    fn delete_link(&self, conn: &mut PgConnection, link_id: Uuid) -> QueryResult<usize> {
-        delete_link(conn, link_id)
+    // DELETE FROM links WHERE id = $1
+    fn delete(&mut self, link_id: Uuid) -> Result<bool, DbError> {
+        let deleted = diesel::delete(links::table.filter(links::id.eq(link_id)))
+            .execute(self.conn)
+            .map_err(|e| DbError::DeleteError(e.to_string()))?;
+        Ok(deleted > 0)
     }
 }

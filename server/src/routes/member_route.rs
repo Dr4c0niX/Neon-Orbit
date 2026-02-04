@@ -1,67 +1,113 @@
-use axum::{extract::{Path, State},http::StatusCode,Json,};
+use axum::{extract::{Path, State},http::StatusCode,response::IntoResponse,Json,};
 use serde::Deserialize;
 use uuid::Uuid;
 
+use crate::repositories::diesel::{member_repository::DieselMemberRepository, server_repository::DieselServerRepository};
+use crate::services::server_services::ServerServiceImpl;
+use crate::services::traits::{ServerService, UpdateMemberRoleRequest, ServerError};
 use crate::AppState;
-use crate::models::member::{Member, UpdateMember};
-use crate::services::member_services;
+use crate::routes::servers::AuthUser; 
 
-#[derive(Deserialize)]
-pub struct JoinServerBody {
-    pub user_id: Uuid,
+#[derive(Debug, Deserialize)]
+pub struct UpdateMemberRoleDto {
     pub role: i32,
 }
 
-#[derive(Deserialize)]
-pub struct LeaveServerBody {
-    pub user_id: Uuid,
-}
-
-pub async fn join_server_handler(State(state): State<AppState>,Path(server_id): Path<Uuid>,Json(body): Json<JoinServerBody>,) -> Result<(StatusCode, Json<Member>), StatusCode> {
-    let result = member_services::join_server(&state, server_id, body.user_id, body.role);
-
-    match result {
-        Ok(member) => Ok((StatusCode::CREATED, Json(member))),
-        Err(_) => Err(StatusCode::INTERNAL_SERVER_ERROR),
-    }
-}
-
-pub async fn leave_server_handler(
+/// POST /servers/{id}/join - Join a server
+pub async fn join_server(
     State(state): State<AppState>,
+    AuthUser(user_id): AuthUser,
     Path(server_id): Path<Uuid>,
-    Json(body): Json<LeaveServerBody>,
-) -> Result<StatusCode, StatusCode> {
-    let result = member_services::leave_server(&state, server_id, body.user_id);
+) -> impl IntoResponse {
+    let mut conn1 = match state.db.get() {
+        Ok(c) => c,
+        Err(_) => return ServerError::DatabaseError("Connection error".into()).into_response(),
+    };
+    let mut conn2 = match state.db.get() {
+        Ok(c) => c,
+        Err(_) => return ServerError::DatabaseError("Connection error".into()).into_response(),
+    };
+    let mut server_repo = DieselServerRepository::new(&mut conn1);
+    let mut member_repo = DieselMemberRepository::new(&mut conn2);
+    let mut service = ServerServiceImpl::new(&mut server_repo, &mut member_repo);
 
-    match result {
-        Ok(rows_affected) if rows_affected > 0 => Ok(StatusCode::NO_CONTENT),
-        Ok(_) => Err(StatusCode::NOT_FOUND), // personne supprimée
-        Err(_) => Err(StatusCode::INTERNAL_SERVER_ERROR),
+    match service.join_server(server_id, user_id) {
+        Ok(member) => (StatusCode::CREATED, Json(member)).into_response(),
+        Err(e) => e.into_response(),
     }
 }
 
-pub async fn list_server_members_handler(
+/// DELETE /servers/{id}/leave - Leave a server
+pub async fn leave_server(
     State(state): State<AppState>,
+    AuthUser(user_id): AuthUser,
     Path(server_id): Path<Uuid>,
-) -> Result<Json<Vec<Member>>, StatusCode> {
-    let result = member_services::list_server_members(&state, server_id);
+) -> impl IntoResponse {
+    let mut conn1 = match state.db.get() {
+        Ok(c) => c,
+        Err(_) => return ServerError::DatabaseError("Connection error".into()).into_response(),
+    };
+    let mut conn2 = match state.db.get() {
+        Ok(c) => c,
+        Err(_) => return ServerError::DatabaseError("Connection error".into()).into_response(),
+    };
+    let mut server_repo = DieselServerRepository::new(&mut conn1);
+    let mut member_repo = DieselMemberRepository::new(&mut conn2);
+    let mut service = ServerServiceImpl::new(&mut server_repo, &mut member_repo);
 
-    match result {
-        Ok(members) => Ok(Json(members)),
-        Err(_) => Err(StatusCode::INTERNAL_SERVER_ERROR),
+    match service.leave_server(server_id, user_id) {
+        Ok(()) => (StatusCode::OK, Json(serde_json::json!({"message": "Vous avez quitté le serveur avec succès"}))).into_response(),
+        Err(e) => e.into_response(),
     }
 }
 
-pub async fn update_member_role_handler(
+/// GET /servers/{id}/members - List server members
+pub async fn list_members(
     State(state): State<AppState>,
-    Path((server_id, user_id)): Path<(Uuid, Uuid)>,
-    Json(changes): Json<UpdateMember>,
-) -> Result<Json<Member>, StatusCode> {
-    let result =
-        member_services::update_member_role(&state, server_id, user_id, changes);
+    AuthUser(user_id): AuthUser,
+    Path(server_id): Path<Uuid>,
+) -> impl IntoResponse {
+    let mut conn1 = match state.db.get() {
+        Ok(c) => c,
+        Err(_) => return ServerError::DatabaseError("Connection error".into()).into_response(),
+    };
+    let mut conn2 = match state.db.get() {
+        Ok(c) => c,
+        Err(_) => return ServerError::DatabaseError("Connection error".into()).into_response(),
+    };
+    let mut server_repo = DieselServerRepository::new(&mut conn1);
+    let mut member_repo = DieselMemberRepository::new(&mut conn2);
+    let mut service = ServerServiceImpl::new(&mut server_repo, &mut member_repo);
 
-    match result {
-        Ok(member) => Ok(Json(member)),
-        Err(_) => Err(StatusCode::INTERNAL_SERVER_ERROR),
+    match service.list_members(server_id, user_id) {
+        Ok(members) => (StatusCode::OK, Json(serde_json::json!({ "members": members }))).into_response(),
+        Err(e) => e.into_response(),
+    }
+}
+
+/// PUT /servers/{id}/members/{userId} - Update member role
+pub async fn update_member_role(
+    State(state): State<AppState>,
+    AuthUser(user_id): AuthUser,
+    Path((server_id, target_user_id)): Path<(Uuid, Uuid)>,
+    Json(body): Json<UpdateMemberRoleDto>,
+) -> impl IntoResponse {
+    let mut conn1 = match state.db.get() {
+        Ok(c) => c,
+        Err(_) => return ServerError::DatabaseError("Connection error".into()).into_response(),
+    };
+    let mut conn2 = match state.db.get() {
+        Ok(c) => c,
+        Err(_) => return ServerError::DatabaseError("Connection error".into()).into_response(),
+    };
+    let mut server_repo = DieselServerRepository::new(&mut conn1);
+    let mut member_repo = DieselMemberRepository::new(&mut conn2);
+    let mut service = ServerServiceImpl::new(&mut server_repo, &mut member_repo);
+
+    let request = UpdateMemberRoleRequest { role: body.role };
+
+    match service.update_member_role(server_id, user_id, target_user_id, request) {
+        Ok(member) => (StatusCode::OK, Json(member)).into_response(),
+        Err(e) => e.into_response(),
     }
 }

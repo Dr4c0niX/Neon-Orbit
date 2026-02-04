@@ -65,12 +65,12 @@ impl<'a> MemberRepository for DieselMemberRepository<'a> {
                 .filter(members::server_id.eq(server_id_param))
                 .filter(members::user_id.eq(user_id_param))
         )
-            .set(&changes)
-            .get_result::<Member>(self.conn)
-            .map_err(|e| match e {
-                diesel::result::Error::NotFound => DbError::NotFound,
-                _ => DbError::ConnectionError(e.to_string()),
-            })
+        .set(&changes)
+        .get_result::<Member>(self.conn)
+        .map_err(|e| match e {
+            diesel::result::Error::NotFound => DbError::NotFound,
+            _ => DbError::ConnectionError(e.to_string()),
+        })
     }
 
     // DELETE FROM members WHERE server_id = $1 AND user_id = $2
@@ -80,8 +80,8 @@ impl<'a> MemberRepository for DieselMemberRepository<'a> {
                 .filter(members::server_id.eq(server_id_param))
                 .filter(members::user_id.eq(user_id_param))
         )
-            .execute(self.conn)
-            .map_err(|e| DbError::DeleteError(e.to_string()))?;
+        .execute(self.conn)
+        .map_err(|e| DbError::DeleteError(e.to_string()))?;
         Ok(deleted > 0)
     }
 }
