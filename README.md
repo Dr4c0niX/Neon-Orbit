@@ -46,6 +46,14 @@ MINIO_ROOT_PASSWORD=your_password
 JWT_SECRET=jwt_token_de_securiter 
 ```
 
+Dans le dossier **/client**, créez un fichier .env.local et copiez dedans le contenu suivant (le même que dans le fichier .env.example du /client):
+```bash
+# /client/.env.local
+NEXT_PUBLIC_API_URL=http://localhost:8080
+NEXT_PUBLIC_MINIO_URL=http://localhost:9000
+```
+N'hésitez pas à changer le contenu des deux variables si vos serveurs Rust et/ou MinIO ne sont pas hebergés en local, ou s'ils ne sont pas sur les ports 8080 et 9000. 
+
 ### 4. Lancer l'application
 
 Pour lancer l'application en une seule commande, exécutez:
