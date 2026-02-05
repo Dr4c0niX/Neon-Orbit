@@ -1,9 +1,13 @@
 use std::pin::Pin;
 use std::future::Future;
 use mongodb::Collection;
-use mongodb::bson::{doc, oid::ObjectId};
+use mongodb::bson::{doc, oid::ObjectId, DateTime as BsonDateTime};
+use mongodb::options::FindOptions;
+use futures::TryStreamExt;
+use chrono::{DateTime, Utc};
+use uuid::Uuid;
 
-use crate::models::message::Message;
+use crate::models::message::{Message, NewMessage, UpdateMessage};
 use crate::repositories::traits::{MessageRepository, DbError};
 
 /// Implémentation MongoDB du MessageRepository
@@ -11,26 +15,192 @@ pub struct MongoRepo {
     pub collection: Collection<Message>,
 }
 
+impl MongoRepo {
+    /// Crée une nouvelle instance du repository
+    pub fn new(collection: Collection<Message>) -> Self {
+        Self { collection }
+    }
+}
+
 impl MessageRepository for MongoRepo {
-    fn save_message(&self, message: Message) -> Pin<Box<dyn Future<Output = Result<(), DbError>> + Send + '_>> {
+    fn save_message(
+        &self,
+        new_message: NewMessage,
+    ) -> Pin<Box<dyn Future<Output = Result<Message, DbError>> + Send + '_>> {
         let collection = self.collection.clone();
+
         Box::pin(async move {
-            collection.insert_one(message, None).await
-                .map(|_| ())
-                .map_err(|e| DbError::InsertError(e.to_string()))
+            // Créer le message avec les champs par défaut
+            let message = Message {
+                id: None,
+                channel_id: new_message.channel_id,
+                server_id: new_message.server_id,
+                user_id: new_message.user_id,
+                username: new_message.username,
+                content: new_message.content,
+                attachment_urls: new_message.attachment_urls,
+                created_at: Utc::now(),
+                updated_at: None,
+            };
+
+            // Insérer dans MongoDB
+            let result = collection
+                .insert_one(&message, None)
+                .await
+                .map_err(|e| DbError::InsertError(e.to_string()))?;
+
+            // Récupérer l'ID généré
+            let inserted_id = result
+                .inserted_id
+                .as_object_id()
+                .ok_or_else(|| DbError::InsertError("ID non généré".to_string()))?;
+
+            // Retourner le message avec son ID
+            Ok(Message {
+                id: Some(inserted_id),
+                ..message
+            })
         })
     }
 
-    fn delete_message(&self, id: String) -> Pin<Box<dyn Future<Output = Result<bool, DbError>> + Send + '_>> {
+    fn find_by_id(
+        &self,
+        id: &str,
+    ) -> Pin<Box<dyn Future<Output = Result<Option<Message>, DbError>> + Send + '_>> {
         let collection = self.collection.clone();
+        let id = id.to_string();
+
         Box::pin(async move {
+            // Parser l'ObjectId
             let obj_id = ObjectId::parse_str(&id)
-                .map_err(|_| DbError::InvalidId("ID invalide".to_string()))?;
-            
-            let result = collection.delete_one(doc! { "_id": obj_id }, None).await
+                .map_err(|_| DbError::InvalidId("ID MongoDB invalide".to_string()))?;
+
+            // Chercher le message
+            let message = collection
+                .find_one(doc! { "_id": obj_id }, None)
+                .await
+                .map_err(|e| DbError::ConnectionError(e.to_string()))?;
+
+            Ok(message)
+        })
+    }
+
+    fn find_by_channel(
+        &self,
+        channel_id: Uuid,
+        limit: i64,
+        before: Option<DateTime<Utc>>,
+    ) -> Pin<Box<dyn Future<Output = Result<Vec<Message>, DbError>> + Send + '_>> {
+        let collection = self.collection.clone();
+
+        Box::pin(async move {
+            // Construire le filtre
+            let mut filter = doc! { "channel_id": channel_id.to_string() };
+
+            // Ajouter le filtre de date si présent (pagination cursor-based)
+            if let Some(before_date) = before {
+                let bson_date = BsonDateTime::from_millis(before_date.timestamp_millis());
+                filter.insert("created_at", doc! { "$lt": bson_date });
+            }
+
+            // Options de requête : tri décroissant par date, limite
+            let options = FindOptions::builder()
+                .sort(doc! { "created_at": -1 })
+                .limit(limit)
+                .build();
+
+            // Exécuter la requête
+            let cursor = collection
+                .find(filter, options)
+                .await
+                .map_err(|e| DbError::ConnectionError(e.to_string()))?;
+
+            // Collecter les résultats
+            let messages: Vec<Message> = cursor
+                .try_collect()
+                .await
+                .map_err(|e| DbError::ConnectionError(e.to_string()))?;
+
+            Ok(messages)
+        })
+    }
+
+    fn update_message(
+        &self,
+        id: &str,
+        changes: UpdateMessage,
+    ) -> Pin<Box<dyn Future<Output = Result<Option<Message>, DbError>> + Send + '_>> {
+        let collection = self.collection.clone();
+        let id = id.to_string();
+
+        Box::pin(async move {
+            // Parser l'ObjectId
+            let obj_id = ObjectId::parse_str(&id)
+                .map_err(|_| DbError::InvalidId("ID MongoDB invalide".to_string()))?;
+
+            // Préparer la mise à jour avec $set
+            let now = BsonDateTime::from_millis(Utc::now().timestamp_millis());
+            let update = doc! {
+                "$set": {
+                    "content": &changes.content,
+                    "updated_at": now,
+                }
+            };
+
+            // Mettre à jour et retourner le document modifié
+            let options = mongodb::options::FindOneAndUpdateOptions::builder()
+                .return_document(mongodb::options::ReturnDocument::After)
+                .build();
+
+            let message = collection
+                .find_one_and_update(doc! { "_id": obj_id }, update, options)
+                .await
+                .map_err(|e| DbError::ConnectionError(e.to_string()))?;
+
+            Ok(message)
+        })
+    }
+
+    fn delete_message(
+        &self,
+        id: &str,
+    ) -> Pin<Box<dyn Future<Output = Result<bool, DbError>> + Send + '_>> {
+        let collection = self.collection.clone();
+        let id = id.to_string();
+
+        Box::pin(async move {
+            // Parser l'ObjectId
+            let obj_id = ObjectId::parse_str(&id)
+                .map_err(|_| DbError::InvalidId("ID MongoDB invalide".to_string()))?;
+
+            // Supprimer le document
+            let result = collection
+                .delete_one(doc! { "_id": obj_id }, None)
+                .await
                 .map_err(|e| DbError::DeleteError(e.to_string()))?;
 
             Ok(result.deleted_count == 1)
         })
     }
+
+    fn delete_by_channel(
+        &self,
+        channel_id: Uuid,
+    ) -> Pin<Box<dyn Future<Output = Result<u64, DbError>> + Send + '_>> {
+        let collection = self.collection.clone();
+
+        Box::pin(async move {
+            // Supprimer tous les messages du channel
+            let result = collection
+                .delete_many(doc! { "channel_id": channel_id.to_string() }, None)
+                .await
+                .map_err(|e| DbError::DeleteError(e.to_string()))?;
+
+            Ok(result.deleted_count)
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests {
 }

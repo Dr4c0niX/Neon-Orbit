@@ -2,7 +2,7 @@ use diesel::prelude::*;
 use diesel::PgConnection;
 use uuid::Uuid;
 
-use crate::models::user::{User, NewUser};
+use crate::models::user::{User, NewUser, UpdateProfileRequest};
 use crate::repositories::traits::{UserRepository, DbError};
 use crate::schema::users;
 
@@ -37,7 +37,7 @@ impl<'a> UserRepository for DieselUserRepository<'a> {
         Ok(result)
     }
 
-    // INSERT INTO users (username, email, password, avatar_url) VALUES ($1, $2, $3, $4)
+    // INSERT INTO users (username, email, password, biography, avatar_url) VALUES ($1, $2, $3, $4, $5)
     fn create(&mut self, new_user: NewUser) -> Result<User, DbError> {
         diesel::insert_into(users::table)
             .values(&new_user)
@@ -66,5 +66,19 @@ impl<'a> UserRepository for DieselUserRepository<'a> {
             .set(users::avatar_url.eq(avatar_url))
             .get_result::<User>(self.conn)
             .map_err(|e| DbError::ConnectionError(e.to_string()))
+    }
+
+    // UPDATE users SET ... WHERE id = $1
+    fn update_profile(&mut self, user_id: Uuid, changes: UpdateProfileRequest) -> Result<User, DbError> {
+        diesel::update(users::table.find(user_id))
+            .set(&changes)
+            .get_result::<User>(self.conn)
+            .map_err(|e| match e {
+                diesel::result::Error::DatabaseError(
+                    diesel::result::DatabaseErrorKind::UniqueViolation, _
+                ) => DbError::AlreadyExists,
+                diesel::result::Error::NotFound => DbError::NotFound,
+                _ => DbError::ConnectionError(e.to_string()),
+            })
     }
 }

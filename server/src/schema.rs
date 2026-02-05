@@ -47,9 +47,11 @@ diesel::table! {
         email -> Varchar,
         #[max_length = 255]
         password -> Varchar,
+        biography -> Nullable<Text>,
         created_at -> Timestamptz,
         #[max_length = 255]
         avatar_url -> Nullable<Varchar>,
+        link_id -> Nullable<Uuid>,
     }
 }
 
@@ -58,5 +60,6 @@ diesel::joinable!(links -> servers (server_id));
 diesel::joinable!(members -> servers (server_id));
 diesel::joinable!(members -> users (user_id));
 diesel::joinable!(servers -> users (owner_id));
+diesel::joinable!(users -> links (link_id));
 
 diesel::allow_tables_to_appear_in_same_query!(channels, links, members, servers, users,);

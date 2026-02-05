@@ -338,3 +338,60 @@ pub async fn delete_server(
         Err(e) => e.into_response(),
     }
 }
+
+/// POST /servers/{id}/transfer - Transfer server ownership to another member
+pub async fn transfer_server_ownership(
+    State(state): State<AppState>,
+    AuthUser(user_id): AuthUser,
+    Path(server_id): Path<Uuid>,
+    Json(body): Json<serde_json::Value>,
+) -> impl IntoResponse {
+    // Extraire le new_owner_id du body
+    let new_owner_id = match body.get("new_owner_id")
+        .and_then(|v| v.as_str())
+        .and_then(|s| Uuid::parse_str(s).ok())
+    {
+        Some(id) => id,
+        None => return (
+            StatusCode::BAD_REQUEST,
+            Json(serde_json::json!({"error": "Missing or invalid new_owner_id"}))
+        ).into_response(),
+    };
+
+    // Vérifier que l'utilisateur ne transfère pas à lui-même
+    if user_id == new_owner_id {
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(serde_json::json!({"error": "Cannot transfer ownership to yourself"}))
+        ).into_response();
+    }
+
+    let mut conn1 = match state.db.get() {
+        Ok(c) => c,
+        Err(_) => return (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(serde_json::json!({"error": "Database connection error"}))
+        ).into_response(),
+    };
+    let mut conn2 = match state.db.get() {
+        Ok(c) => c,
+        Err(_) => return (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(serde_json::json!({"error": "Database connection error"}))
+        ).into_response(),
+    };
+    let mut server_repo = DieselServerRepository::new(&mut conn1);
+    let mut member_repo = DieselMemberRepository::new(&mut conn2);
+    let mut service = ServerServiceImpl::new(&mut server_repo, &mut member_repo);
+
+    match service.transfer_ownership(server_id, user_id, new_owner_id) {
+        Ok(server) => (
+            StatusCode::OK,
+            Json(serde_json::json!({
+                "message": "Ownership transferred successfully",
+                "server": server
+            }))
+        ).into_response(),
+        Err(e) => e.into_response(),
+    }
+}
