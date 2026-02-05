@@ -16,3 +16,7 @@ mod jwt_service_tests;
 mod member_services_tests;
 #[cfg(test)]
 mod link_services_tests;
+#[cfg(test)]
+mod server_services_tests;
+#[cfg(test)]
+mod channel_services_tests;

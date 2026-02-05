@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 use crate::schema::channels;
 use crate::models::server::Server;
 
-#[derive(Debug,Serialize,Deserialize,Queryable,Identifiable,Selectable,Associations)]
+#[derive(Debug,Serialize,Deserialize,Queryable,Identifiable,Selectable,Associations, Clone)]
 #[diesel(table_name = channels)]
 #[diesel(belongs_to(Server))]
 pub struct Channel {

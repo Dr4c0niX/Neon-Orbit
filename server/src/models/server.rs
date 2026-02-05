@@ -5,7 +5,7 @@ use crate::schema::servers;
 use crate::models::user::User;
 
 
-#[derive( Debug,Serialize,Deserialize,Queryable,Identifiable,Selectable,Associations,)]
+#[derive( Debug,Serialize,Deserialize,Queryable,Identifiable,Selectable,Associations,Clone)]
 #[diesel(table_name = servers)]
 #[diesel(belongs_to(User, foreign_key = owner_id))]
 

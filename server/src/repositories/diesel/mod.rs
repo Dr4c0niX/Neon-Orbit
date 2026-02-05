@@ -5,3 +5,5 @@ pub mod channel_repository;
 
 #[cfg(test)]
 mod user_repository_tests;
+#[cfg(test)]
+mod server_repository_tests;
