@@ -23,13 +23,14 @@ pub fn create_router(ws_state: SharedState, app_state: AppState) -> Router {
         .route("/messages/:id", delete(messages::delete_message))
         .with_state(ws_state); 
 
-    // 3. Auth (inscription, connexion, déconnexion)
+    // 3. Auth (inscription, connexion, déconnexion) + User Profile
     let auth_routes = Router::new()
         .route("/auth/signup", post(auth::register))
         .route("/auth/login", post(auth::login))
         .route("/auth/logout", post(auth::logout))
         .route("/me", get(users::get_me))
         .route("/users/avatar", post(users::update_avatar))
+        .route("/users/profile", patch(users::update_profile))
         .with_state(app_state.clone());
 
     // 4. Servers (CRUD serveurs)

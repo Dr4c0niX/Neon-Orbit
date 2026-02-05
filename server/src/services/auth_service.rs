@@ -31,11 +31,12 @@ impl<'a, R: UserRepository, J: JwtService> AuthService for AuthServiceImpl<'a, R
         let hashed_password = hash(&request.password, DEFAULT_COST)
             .map_err(|_| AuthError::HashingError)?;
 
-        // 4. Créer le NewUser avec le password hashé
+        // 4. Créer le NewUser avec le password hashé et la biographie
         let new_user = NewUser {
             username: request.username,
-             email: request.email,
+            email: request.email,
             password: hashed_password,
+            biography: request.biography,
             avatar_url: request.avatar_url,
         };
 

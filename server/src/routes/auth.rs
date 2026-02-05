@@ -22,6 +22,7 @@ pub async fn register(
     let mut email = None;
     let mut password = None;
     let mut avatar_url = None;
+    let mut biography = None;
 
     // Analyse manuelle des champs Multipart
     while let Some(field) = multipart.next_field().await.unwrap_or(None) {
@@ -31,6 +32,12 @@ pub async fn register(
             "username" => username = Some(field.text().await.unwrap_or_default()),
             "email" => email = Some(field.text().await.unwrap_or_default()),
             "password" => password = Some(field.text().await.unwrap_or_default()),
+            "biography" => {
+                let bio_text = field.text().await.unwrap_or_default();
+                if !bio_text.is_empty() {
+                    biography = Some(bio_text);
+                }
+            },
             "file" => {
                 let content_type = field.content_type().unwrap_or("application/octet-stream").to_string();
                 let ext = match content_type.as_str() {
@@ -63,7 +70,6 @@ pub async fn register(
 
     // Gestion de l'avatar par défaut
     if avatar_url.is_none() {
-        // Chemin vers l'avatar par défaut stocké dans MinIO
         avatar_url = Some("/chat-assets/user_avatar/default.png".to_string());
     }
 
@@ -81,6 +87,7 @@ pub async fn register(
         email: email.unwrap(),
         password: password.unwrap(),
         avatar_url,
+        biography,
     };
     
     match auth_service.register(request) {
@@ -89,7 +96,8 @@ pub async fn register(
             Json(serde_json::json!({
                 "message": "User created",
                 "username": user.username,
-                "avatar_url": user.avatar_url
+                "avatar_url": user.avatar_url,
+                "biography": user.biography
             }))
         ).into_response(),
 

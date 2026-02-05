@@ -2,7 +2,7 @@ use uuid::Uuid;
 use chrono::{DateTime, Utc};
 
 use crate::models::message::{Message, NewMessage, UpdateMessage};
-use crate::repositories::traits::{MessageRepository, MemberRepository, ChannelRepository, DbError};
+use crate::repositories::traits::{MessageRepository, MemberRepository, ChannelRepository};
 use crate::services::server_services::{ROLE_ADMIN, ROLE_OWNER};
 
 /// Erreurs possibles pour les opérations sur les messages
