@@ -105,6 +105,9 @@ pub trait ServerService {
     
     // Met à jour le rôle d'un membre (seul l'owner peut le faire)
     fn update_member_role(&mut self, server_id: Uuid, owner_id: Uuid, target_user_id: Uuid, request: UpdateMemberRoleRequest) -> Result<Member, ServerError>;
+    
+    //Permet de kick un membre lambda (seul l'owner peut le faire apres on va mettre admin aussi)
+    fn kick_member(&mut self, server_id: Uuid, actor_id: Uuid, target_user_id: Uuid) -> Result<(), ServerError>;
 }
 
 // CHANNEL SERVICE TRAIT

@@ -25,7 +25,11 @@ impl<'a, S: ServerRepository, M: MemberRepository> ServerServiceImpl<'a, S, M> {
     }
 }
 
-impl<'a, S: ServerRepository, M: MemberRepository> ServerService for ServerServiceImpl<'a, S, M> {
+impl<'a, S, M> ServerService for ServerServiceImpl<'a, S, M>
+where
+    S: ServerRepository,
+    M: MemberRepository,
+{
     fn create_server(&mut self, owner_id: Uuid, request: CreateServerRequest) -> Result<Server, ServerError> {
         // 1. Créer le serveur
         let new_server = NewServer {
@@ -243,4 +247,37 @@ impl<'a, S: ServerRepository, M: MemberRepository> ServerService for ServerServi
                 _ => ServerError::DatabaseError(format!("{:?}", e)),
             })
     }
-}
+
+    fn kick_member(&mut self, server_id: Uuid, actor_id: Uuid, target_user_id: Uuid) -> Result<(), ServerError> {
+        if actor_id == target_user_id {
+            return Err(ServerError::Unauthorized);
+        }
+        
+        // 1. Récupérer l'acteur (celui qui kick)
+        let actor_member = self.member_repo.find_by_server_and_user(server_id, actor_id)
+            .map_err(|_| ServerError::NotMember)?
+            .ok_or(ServerError::NotMember)?;
+
+        // 2. Récupérer la cible (celui qui est kické)
+        let target_member = self.member_repo.find_by_server_and_user(server_id, target_user_id)
+            .map_err(|_| ServerError::NotFound)?
+            .ok_or(ServerError::NotFound)?;
+
+        // 3. Vérifier les rôles (hiérarchie)
+        // Il faut être au moins Admin (1) ou Owner (2) pour kicker
+        if actor_member.role < 1 {
+           return Err(ServerError::Unauthorized);
+        }
+        
+        // Un membre ne peut pas kicker quelqu'un de rôle supérieur ou égal
+        if actor_member.role <= target_member.role {
+            return Err(ServerError::Unauthorized);
+        }
+
+        // 4. Exécuter la suppression
+        self.member_repo.delete(server_id, target_user_id)
+            .map_err(|e| ServerError::DatabaseError(format!("{:?}", e)))?;
+
+        Ok(())
+    }
+} // Fin de "impl ServerService for..."

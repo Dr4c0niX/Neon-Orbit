@@ -49,6 +49,7 @@ pub fn create_router(ws_state: SharedState, app_state: AppState) -> Router {
         .route("/servers/:id/leave", delete(member_route::leave_server))
         .route("/servers/:id/members", get(member_route::list_members))
         .route("/servers/:id/members/:userId", put(member_route::update_member_role))
+        .route("/servers/:id/members/:userId", delete(member_route::kick_member)) 
         .with_state(app_state.clone());
 
     // 6. Channels (CRUD channels)
