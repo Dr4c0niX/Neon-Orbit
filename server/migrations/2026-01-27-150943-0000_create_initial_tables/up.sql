@@ -4,6 +4,7 @@ CREATE TABLE users (
     username VARCHAR(30) NOT NULL UNIQUE,
     email VARCHAR(255) NOT NULL UNIQUE,
     password VARCHAR(255) NOT NULL,
+    biography TEXT,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     avatar_url VARCHAR(255)
 );
@@ -49,3 +50,7 @@ CREATE TABLE links (
 
     CONSTRAINT fk_link_server FOREIGN KEY (server_id) REFERENCES servers(id) ON DELETE CASCADE
 );
+
+-- link_id à users (après que links existe)
+ALTER TABLE users ADD COLUMN link_id UUID;
+ALTER TABLE users ADD CONSTRAINT fk_user_link FOREIGN KEY (link_id) REFERENCES links(id) ON DELETE SET NULL;
