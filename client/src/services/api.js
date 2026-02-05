@@ -42,3 +42,22 @@ export const authApi = {
     await api.post('/auth/logout');
   },
 };
+
+export const serversApi = {
+  async create(payload) {
+    const formData = new FormData();
+    formData.append('name', payload.name);
+    
+    if (payload.icon) {
+      formData.append('file', payload.icon);
+    }
+
+    const { data } = await api.post('/servers', formData);
+    return data;
+  },
+
+  async list() {
+    const { data } = await api.get('/servers');
+    return data.servers;
+  }
+};
