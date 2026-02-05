@@ -4,10 +4,8 @@ use std::collections::HashMap;
 use uuid::Uuid;
 use chrono::Utc;
 
-// MOCK - Fausse implémentation du UserRepository
-
 struct MockUserRepository {
-    users: HashMap<String, User>, // Key = username
+    users: HashMap<String, User>,
     should_fail: bool,
 }
 
@@ -89,14 +87,11 @@ impl UserRepository for MockUserRepository {
             .find(|u| u.id == user_id)
             .ok_or(DbError::NotFound)?;
 
-        // Met à jour l'avatar
         user.avatar_url = Some(avatar_url.to_string());
 
         Ok(user.clone())
     }
 }
-
-// TESTS - CAS DE SUCCÈS
 
 #[cfg(test)]
 mod success_cases {
@@ -184,9 +179,77 @@ mod success_cases {
         let created_user = result.unwrap();
         assert_eq!(created_user.avatar_url, Some("https://example.com/avatar.png".to_string()));
     }
+
+#[test]
+fn test_find_by_id_success() {
+    let mut repo = MockUserRepository::new();
+    
+    let user = User {
+        id: Uuid::new_v4(),
+        username: "testuser".to_string(),
+        email: "test@example.com".to_string(),
+        password: "hashed_password".to_string(),
+        created_at: Utc::now(),
+        avatar_url: None,
+    };
+    let user_id = user.id;
+    
+    repo.add_user(user.clone());
+
+    let result = repo.find_by_id(user_id);
+    
+    assert!(result.is_ok());
+    let found_user = result.unwrap();
+    assert!(found_user.is_some());
+    assert_eq!(found_user.unwrap().id, user_id);
 }
 
-// TESTS - CAS D'ERREUR
+#[test]
+fn test_update_avatar_success() {
+    let mut repo = MockUserRepository::new();
+    
+    let user = User {
+        id: Uuid::new_v4(),
+        username: "testuser".to_string(),
+        email: "test@example.com".to_string(),
+        password: "hashed_password".to_string(),
+        created_at: Utc::now(),
+        avatar_url: None,
+    };
+    let user_id = user.id;
+    
+    repo.add_user(user);
+
+    let result = repo.update_avatar(user_id, "https://example.com/new-avatar.png");
+    
+    assert!(result.is_ok());
+    let updated_user = result.unwrap();
+    assert_eq!(updated_user.avatar_url, Some("https://example.com/new-avatar.png".to_string()));
+}
+
+#[test]
+fn test_update_avatar_replaces_existing() {
+    let mut repo = MockUserRepository::new();
+    
+    let user = User {
+        id: Uuid::new_v4(),
+        username: "testuser".to_string(),
+        email: "test@example.com".to_string(),
+        password: "hashed_password".to_string(),
+        created_at: Utc::now(),
+        avatar_url: Some("https://example.com/old-avatar.png".to_string()),
+    };
+    let user_id = user.id;
+    
+    repo.add_user(user);
+
+    let result = repo.update_avatar(user_id, "https://example.com/new-avatar.png");
+    
+    assert!(result.is_ok());
+    let updated_user = result.unwrap();
+    assert_eq!(updated_user.avatar_url, Some("https://example.com/new-avatar.png".to_string()));
+}
+}
 
 #[cfg(test)]
 mod error_cases {
@@ -300,5 +363,128 @@ mod error_cases {
         
         assert!(result.is_err());
         assert!(matches!(result.unwrap_err(), DbError::ConnectionError(_)));
+    }
+
+#[test]
+fn test_find_by_id_not_found() {
+    let mut repo = MockUserRepository::new();
+
+    let random_id = Uuid::new_v4();
+    let result = repo.find_by_id(random_id);
+    
+    assert!(result.is_ok());
+    assert!(result.unwrap().is_none());
+}
+
+#[test]
+fn test_find_by_id_connection_error() {
+    let mut repo = MockUserRepository::new();
+    repo.simulate_failure();
+
+    let result = repo.find_by_id(Uuid::new_v4());
+    
+    assert!(result.is_err());
+    assert!(matches!(result.unwrap_err(), DbError::ConnectionError(_)));
+}
+
+#[test]
+fn test_update_avatar_user_not_found() {
+    let mut repo = MockUserRepository::new();
+
+    let random_id = Uuid::new_v4();
+    let result = repo.update_avatar(random_id, "https://example.com/avatar.png");
+    
+    assert!(result.is_err());
+    assert!(matches!(result.unwrap_err(), DbError::NotFound));
+}
+
+#[test]
+fn test_update_avatar_connection_error() {
+    let mut repo = MockUserRepository::new();
+    
+    let user = User {
+        id: Uuid::new_v4(),
+        username: "testuser".to_string(),
+        email: "test@example.com".to_string(),
+        password: "hashed_password".to_string(),
+        created_at: Utc::now(),
+        avatar_url: None,
+    };
+    let user_id = user.id;
+    
+    repo.add_user(user);
+    repo.simulate_failure();
+
+    let result = repo.update_avatar(user_id, "https://example.com/avatar.png");
+    
+    assert!(result.is_err());
+    assert!(matches!(result.unwrap_err(), DbError::ConnectionError(_)));
+}
+}
+
+#[cfg(test)]
+mod edge_cases {
+    use super::*;
+
+    #[test]
+    fn test_update_avatar_with_empty_string() {
+        let mut repo = MockUserRepository::new();
+        
+        let user = User {
+            id: Uuid::new_v4(),
+            username: "testuser".to_string(),
+            email: "test@example.com".to_string(),
+            password: "hashed_password".to_string(),
+            created_at: Utc::now(),
+            avatar_url: None,
+        };
+        let user_id = user.id;
+        
+        repo.add_user(user);
+
+        let result = repo.update_avatar(user_id, "");
+        
+        assert!(result.is_ok());
+        assert_eq!(result.unwrap().avatar_url, Some("".to_string()));
+    }
+
+    #[test]
+    fn test_update_avatar_with_very_long_url() {
+        let mut repo = MockUserRepository::new();
+        
+        let user = User {
+            id: Uuid::new_v4(),
+            username: "testuser".to_string(),
+            email: "test@example.com".to_string(),
+            password: "hashed_password".to_string(),
+            created_at: Utc::now(),
+            avatar_url: None,
+        };
+        let user_id = user.id;
+        
+        repo.add_user(user);
+
+        let long_url = format!("https://example.com/{}", "a".repeat(500));
+        let result = repo.update_avatar(user_id, &long_url);
+        
+        assert!(result.is_ok());
+        assert_eq!(result.unwrap().avatar_url, Some(long_url));
+    }
+
+    #[test]
+    fn test_create_user_with_special_characters_in_username() {
+        let mut repo = MockUserRepository::new();
+        
+        let new_user = NewUser {
+            username: "user_123-test@".to_string(),
+            email: "test@example.com".to_string(),
+            password: "hashed_pass".to_string(),
+            avatar_url: None,
+        };
+
+        let result = repo.create(new_user);
+        
+        assert!(result.is_ok());
+        assert_eq!(result.unwrap().username, "user_123-test@");
     }
 }
