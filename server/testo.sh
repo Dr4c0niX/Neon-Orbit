@@ -114,6 +114,26 @@ else
 fi
 
 
+
+# ---------------------------------------------------------
+# AJOUT TEST KICK (Re-join nécessaire car il vient de quitter)
+# ---------------------------------------------------------
+
+# On fait revenir le membre discrètement pour pouvoir le kicker
+curl -s -X POST "$API_URL/servers/$SERVER_ID/join" -H "Authorization: Bearer $TOKEN_MEMBER" > /dev/null
+
+echo -n "Test KICK Member (by Owner)... "
+KICK_RESP=$(curl -s -X DELETE "$API_URL/servers/$SERVER_ID/members/$USER2_ID" \
+     -H "Authorization: Bearer $TOKEN_OWNER")
+KICK_MSG=$(echo $KICK_RESP | jq -r '.message')
+
+if [[ "$KICK_MSG" == *"succès"* ]]; then
+    echo -e "${GREEN}OK${NC}"
+else
+    echo -e "${RED}FAIL ($KICK_RESP)${NC}"
+fi
+
+
 # ---------------------------------------------------------
 # 3. TESTS LINKS (link_route.rs)
 # ---------------------------------------------------------

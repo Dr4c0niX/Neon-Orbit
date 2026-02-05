@@ -111,3 +111,27 @@ pub async fn update_member_role(
         Err(e) => e.into_response(),
     }
 }
+
+/// DELETE /servers/{id}/members/{userId} - Kick a member
+pub async fn kick_member(
+    State(state): State<AppState>,
+    AuthUser(user_id): AuthUser, // L'ID de celui qui veut kicker
+    Path((server_id, target_user_id)): Path<(Uuid, Uuid)>, // L'ID de la victime
+) -> impl IntoResponse {
+    let mut conn1 = match state.db.get() {
+        Ok(c) => c,
+        Err(_) => return ServerError::DatabaseError("Connection error".into()).into_response(),
+    };
+    let mut conn2 = match state.db.get() {
+        Ok(c) => c,
+        Err(_) => return ServerError::DatabaseError("Connection error".into()).into_response(),
+    };
+    let mut server_repo = DieselServerRepository::new(&mut conn1);
+    let mut member_repo = DieselMemberRepository::new(&mut conn2);
+    let mut service = ServerServiceImpl::new(&mut server_repo, &mut member_repo);
+
+    match service.kick_member(server_id, user_id, target_user_id) {
+        Ok(()) => (StatusCode::OK, Json(serde_json::json!({"message": "Membre exclu avec succès"}))).into_response(),
+        Err(e) => e.into_response(),
+    }
+}
