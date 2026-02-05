@@ -140,7 +140,7 @@ pub async fn create_server(
 
     // Avatar par défaut si aucun n'est fourni
     if icon_url.is_none() {
-         icon_url = Some("/chat-assets/server_avatar/default.png".to_string());
+         icon_url = Some("/chat-assets/server_avatar/sdefault.png".to_string());
     }
 
     let mut conn1 = match state.db.get() {

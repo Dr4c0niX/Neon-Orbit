@@ -1,12 +1,9 @@
 use uuid::Uuid;
 use chrono::Utc;
 
-use crate::AppState;
 use crate::models::link::{Link, NewLink, UpdateLink};
-use crate::repositories::link_repository::DieselLinkRepository;
 use crate::repositories::traits::{LinkRepository, DbError};
 
-/// Erreur possible pour les opérations links
 #[derive(Debug)]
 pub enum LinkServiceError {
     ConnectionError(String),
@@ -24,49 +21,48 @@ impl From<DbError> for LinkServiceError {
     }
 }
 
-pub fn create_link(state: &AppState, server_id: Uuid, duration: i32) -> Result<Link, LinkServiceError> {
-    let mut conn = state.db.get()
-        .map_err(|e| LinkServiceError::ConnectionError(e.to_string()))?;
-
-    let mut repo = DieselLinkRepository::new(&mut conn);
-
-    let new_link = NewLink {
-        server_id,
-        creation_date: Utc::now(),
-        duration,
-    };
-
-    repo.create(new_link).map_err(|e| e.into())
+pub struct LinkService<'a, R: LinkRepository> {
+    repo: &'a mut R,
 }
 
-pub fn get_links_by_server(state: &AppState, server_id: Uuid) -> Result<Vec<Link>, LinkServiceError> {
-    let mut conn = state.db.get()
-        .map_err(|e| LinkServiceError::ConnectionError(e.to_string()))?;
+impl<'a, R: LinkRepository> LinkService<'a, R> {
+    pub fn new(repo: &'a mut R) -> Self {
+        Self { repo }
+    }
 
-    let mut repo = DieselLinkRepository::new(&mut conn);
-    repo.find_by_server(server_id).map_err(|e| e.into())
-}
+    pub fn create_link(&mut self, server_id: Uuid, duration: i32) 
+        -> Result<Link, LinkServiceError> 
+    {
+        let new_link = NewLink {
+            server_id,
+            creation_date: Utc::now(),
+            duration,
+        };
 
-pub fn get_link_by_id(state: &AppState, link_id: Uuid) -> Result<Option<Link>, LinkServiceError> {
-    let mut conn = state.db.get()
-        .map_err(|e| LinkServiceError::ConnectionError(e.to_string()))?;
+        self.repo.create(new_link).map_err(|e| e.into())
+    }
 
-    let mut repo = DieselLinkRepository::new(&mut conn);
-    repo.find_by_id(link_id).map_err(|e| e.into())
-}
+    pub fn get_links_by_server(&mut self, server_id: Uuid) 
+        -> Result<Vec<Link>, LinkServiceError> 
+    {
+        self.repo.find_by_server(server_id).map_err(|e| e.into())
+    }
 
-pub fn update_link(state: &AppState, link_id: Uuid, changes: UpdateLink) -> Result<Link, LinkServiceError> {
-    let mut conn = state.db.get()
-        .map_err(|e| LinkServiceError::ConnectionError(e.to_string()))?;
+    pub fn get_link_by_id(&mut self, link_id: Uuid) 
+        -> Result<Option<Link>, LinkServiceError> 
+    {
+        self.repo.find_by_id(link_id).map_err(|e| e.into())
+    }
 
-    let mut repo = DieselLinkRepository::new(&mut conn);
-    repo.update(link_id, changes).map_err(|e| e.into())
-}
+    pub fn update_link(&mut self, link_id: Uuid, changes: UpdateLink) 
+        -> Result<Link, LinkServiceError> 
+    {
+        self.repo.update(link_id, changes).map_err(|e| e.into())
+    }
 
-pub fn delete_link(state: &AppState, link_id: Uuid) -> Result<bool, LinkServiceError> {
-    let mut conn = state.db.get()
-        .map_err(|e| LinkServiceError::ConnectionError(e.to_string()))?;
-
-    let mut repo = DieselLinkRepository::new(&mut conn);
-    repo.delete(link_id).map_err(|e| e.into())
+    pub fn delete_link(&mut self, link_id: Uuid) 
+        -> Result<bool, LinkServiceError> 
+    {
+        self.repo.delete(link_id).map_err(|e| e.into())
+    }
 }
