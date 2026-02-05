@@ -40,6 +40,7 @@ pub fn create_router(ws_state: SharedState, app_state: AppState) -> Router {
         .route("/servers/:id", get(servers::get_server))
         .route("/servers/:id", put(servers::update_server))
         .route("/servers/:id/avatar", put(servers::update_server_avatar))
+        .route("/servers/:id/transfer", post(servers::transfer_server_ownership)) // Nouvelle route
         .route("/servers/:id", delete(servers::delete_server))
         .with_state(app_state.clone());
 

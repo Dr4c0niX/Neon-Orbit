@@ -67,4 +67,15 @@ impl<'a> ServerRepository for DieselServerRepository<'a> {
             .map_err(|e| DbError::DeleteError(e.to_string()))?;
         Ok(deleted > 0)
     }
+
+    // UPDATE servers SET owner_id = $1 WHERE id = $2
+    fn update_owner(&mut self, server_id: Uuid, new_owner_id: Uuid) -> Result<Server, DbError> {
+        diesel::update(servers::table.filter(servers::id.eq(server_id)))
+            .set(servers::owner_id.eq(new_owner_id))
+            .get_result::<Server>(self.conn)
+            .map_err(|e| match e {
+                diesel::result::Error::NotFound => DbError::NotFound,
+                _ => DbError::ConnectionError(e.to_string()),
+            })
+    }
 }

@@ -280,4 +280,52 @@ where
 
         Ok(())
     }
+
+    fn transfer_ownership(&mut self, server_id: Uuid, current_owner_id: Uuid, new_owner_id: Uuid) -> Result<Server, ServerError> {
+        // 1. Vérifier que le serveur existe et que l'utilisateur est owner
+        let server = self.server_repo
+            .find_by_id(server_id)
+            .map_err(|e| ServerError::DatabaseError(format!("{:?}", e)))?
+            .ok_or(ServerError::NotFound)?;
+
+        if server.owner_id != current_owner_id {
+            return Err(ServerError::Unauthorized);
+        }
+
+        // 2. Vérifier que le nouveau owner est membre du serveur
+        let new_owner_member = self.member_repo
+            .find_by_server_and_user(server_id, new_owner_id)
+            .map_err(|e| ServerError::DatabaseError(format!("{:?}", e)))?
+            .ok_or(ServerError::NotMember)?;
+
+        // 3. Mettre à jour le owner_id du serveur
+        use crate::models::server::UpdateServer;
+        let changes = UpdateServer {
+            name: None,
+            icon_url: None,
+        };
+        
+        // 4. Mettre à jour les rôles : ancien owner devient admin, nouveau owner devient owner
+        let old_owner_changes = UpdateMember {
+            role: Some(ROLE_ADMIN),
+        };
+        
+        self.member_repo
+            .update_role(server_id, current_owner_id, old_owner_changes)
+            .map_err(|e| ServerError::DatabaseError(format!("{:?}", e)))?;
+
+        let new_owner_changes = UpdateMember {
+            role: Some(ROLE_OWNER),
+        };
+        
+        self.member_repo
+            .update_role(server_id, new_owner_id, new_owner_changes)
+            .map_err(|e| ServerError::DatabaseError(format!("{:?}", e)))?;
+
+        // 5. Mettre à jour le serveur avec le nouveau owner_id
+        // Nous devons ajouter une méthode au repository pour cela
+        self.server_repo
+            .update_owner(server_id, new_owner_id)
+            .map_err(|e| ServerError::DatabaseError(format!("{:?}", e)))
+    }
 } // Fin de "impl ServerService for..."

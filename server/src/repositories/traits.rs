@@ -55,6 +55,7 @@ pub trait ServerRepository {
     fn find_by_user(&mut self, user_id: Uuid) -> Result<Vec<Server>, DbError>;
     fn update(&mut self, server_id: Uuid, changes: UpdateServer) -> Result<Server, DbError>;
     fn delete(&mut self, server_id: Uuid) -> Result<bool, DbError>;
+    fn update_owner(&mut self, server_id: Uuid, new_owner_id: Uuid) -> Result<Server, DbError>; // Nouvelle méthode
 }
 
 // CHANNEL REPOSITORY (Postgres - synchrone)
