@@ -7,3 +7,7 @@ pub mod channel_repository;
 mod user_repository_tests;
 #[cfg(test)]
 mod server_repository_tests;
+#[cfg(test)]
+mod member_repository_tests;
+#[cfg(test)]
+mod channel_repository_tests;
