@@ -1,6 +1,19 @@
 use std::sync::Arc;
 use std::pin::Pin;
 use std::future::Future;
+use tokio::net::TcpListener;
+use axum::{Router, routing::any};
+use url::Url;
+use tokio_tungstenite::connect_async;
+use futures::{SinkExt, StreamExt};
+
+use crate::models::message::Message;
+use crate::repositories::traits::{MessageRepository, DbError};
+use crate::websocket::state::WsState;
+use crate::websocket::handler::websocket_handler;
+
+/// Mock = fausse implémentation pour les tests (pas de vraie BDD)
+#[derive(Clone)]
 use tokio::sync::mpsc;
 use uuid::Uuid;
 use chrono::{DateTime, Utc};
@@ -117,6 +130,20 @@ impl MessageRepository for MockMessageRepo {
                 }))
             } else {
                 Ok(None)
+            }
+        })
+    }
+    fn delete_message(&self, id: String) -> Pin<Box<dyn Future<Output = Result<bool, DbError>> + Send + '_>> {
+        let stored = self.stored_messages.clone();
+        Box::pin(async move {
+            let mut messages = stored.lock().unwrap();
+            if let Some(pos) = messages.iter().position(|m| {
+                m.id.as_ref().map(|oid| oid.to_hex()) == Some(id.clone())
+            }) {
+                messages.remove(pos);
+                Ok(true)
+            } else {
+                Ok(false)
             }
         })
     }
@@ -675,6 +702,30 @@ async fn test_mock_repo_find_by_id() {
     let repo = MockMessageRepo::new();
     let oid = mongodb::bson::oid::ObjectId::new();
     
+    // Vérification : message sauvegardé dans le mock
+    tokio::time::sleep(tokio::time::Duration::from_millis(10)).await;
+    let db = verification_ref.lock().unwrap();
+    assert_eq!(db.len(), 1);
+    assert_eq!(db[0].content, "Hello Unit Test");
+}
+#[tokio::test]
+async fn test_delete_message() {
+    let mock_repo = MockMessageRepo::new();
+    
+    // Crée un message
+    let message = Message {
+        id: Some(mongodb::bson::oid::ObjectId::new()),
+        content: "Test".to_string(),
+        created_at: chrono::Utc::now(), 
+    };
+    
+    let message_id = message.id.as_ref().unwrap().to_hex();
+    mock_repo.save_message(message).await.unwrap();
+    
+    // Test delete
+    let result = mock_repo.delete_message(message_id).await.unwrap();
+    assert!(result);
+}
     let result = repo.find_by_id(&oid.to_hex()).await;
     assert!(result.is_ok());
     assert!(result.unwrap().is_some());

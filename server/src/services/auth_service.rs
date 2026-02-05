@@ -53,7 +53,7 @@ impl<'a, R: UserRepository, J: JwtService> AuthService for AuthServiceImpl<'a, R
         let user = self.repo
             .find_by_email(&request.email)
             .map_err(|e| AuthError::DatabaseError(format!("{:?}", e)))?
-            .ok_or(AuthError::UserNotFound)?;
+            .ok_or(AuthError::InvalidCredentials)?;
 
         // 2. Vérifier le mot de passe
         let is_valid = verify(&request.password, &user.password)
