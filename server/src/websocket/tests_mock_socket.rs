@@ -7,9 +7,9 @@ use chrono::{DateTime, Utc};
 
 use crate::models::message::{Message, NewMessage, UpdateMessage};
 use crate::repositories::traits::{MessageRepository, DbError};
-use crate::websocket::messages::{ClientMessage, ServerMessage, ErrorCode, MessageDto, OnlineUser};
 use crate::websocket::state::{WsState, ConnectedUser};
 use crate::websocket::connection::ConnectionState;
+use crate::websocket::messages::{ClientMessage, ServerMessage, ErrorCode, MessageDto};
 
 // ============================================================================
 // MOCK REPOSITORY
@@ -733,7 +733,7 @@ async fn test_full_user_flow() {
     let channel_id = Uuid::new_v4();
     let user_id = Uuid::new_v4();
 
-    let (tx, mut rx) = mpsc::unbounded_channel();
+    let (tx, _rx) = mpsc::unbounded_channel();
     let mut conn = ConnectionState::new(tx.clone());
 
     // 1. Authentification

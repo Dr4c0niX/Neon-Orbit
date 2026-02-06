@@ -1,9 +1,15 @@
 use crate::models::link::{Link, NewLink, UpdateLink};
-use crate::repositories::traits::{LinkRepository, DbError};
+use crate::models::member::{Member, NewMember, UpdateMember};
+use crate::models::server::{Server, NewServer, UpdateServer};
+use crate::repositories::traits::{LinkRepository, MemberRepository, ServerRepository, DbError};
 use crate::services::link_services::{LinkService, LinkServiceError};
 use uuid::Uuid;
 use std::collections::HashMap;
+use chrono::Utc;
 
+// ============================================================================
+// MOCK LINK REPOSITORY
+// ============================================================================
 struct MockLinkRepository {
     links: HashMap<Uuid, Link>,
     should_fail: bool,
@@ -35,8 +41,7 @@ impl LinkRepository for MockLinkRepository {
         let link = Link {
             id: Uuid::new_v4(),
             server_id: new_link.server_id,
-            creation_date: new_link.creation_date,
-            duration: new_link.duration,
+            code: new_link.code,
         };
 
         self.links.insert(link.id, link.clone());
@@ -48,6 +53,16 @@ impl LinkRepository for MockLinkRepository {
             return Err(DbError::ConnectionError("Simulated DB error".to_string()));
         }
         Ok(self.links.get(&link_id).cloned())
+    }
+
+    fn find_by_code(&mut self, code: &str) -> Result<Option<Link>, DbError> {
+        if self.should_fail {
+            return Err(DbError::ConnectionError("Simulated DB error".to_string()));
+        }
+        Ok(self.links
+            .values()
+            .find(|l| l.code == code)
+            .cloned())
     }
 
     fn find_by_server(&mut self, server_id: Uuid) -> Result<Vec<Link>, DbError> {
@@ -70,8 +85,8 @@ impl LinkRepository for MockLinkRepository {
             .get_mut(&link_id)
             .ok_or(DbError::NotFound)?;
 
-        if let Some(duration) = changes.duration {
-            link.duration = duration;
+        if let Some(code) = changes.code {
+            link.code = code;
         }
 
         Ok(link.clone())
@@ -79,122 +94,400 @@ impl LinkRepository for MockLinkRepository {
 
     fn delete(&mut self, link_id: Uuid) -> Result<bool, DbError> {
         if self.should_fail {
-            return Err(DbError::ConnectionError("Simulated DB error".to_string()));
+            return Err(DbError::DeleteError("Simulated DB error".to_string()));
         }
         Ok(self.links.remove(&link_id).is_some())
     }
 }
 
+// ============================================================================
+// MOCK MEMBER REPOSITORY
+// ============================================================================
+struct MockMemberRepository {
+    members: HashMap<(Uuid, Uuid), Member>, // (server_id, user_id)
+    should_fail: bool,
+}
+
+impl MockMemberRepository {
+    fn new() -> Self {
+        Self {
+            members: HashMap::new(),
+            should_fail: false,
+        }
+    }
+
+    fn add_member(&mut self, member: Member) {
+        self.members.insert((member.server_id, member.user_id), member);
+    }
+}
+
+impl MemberRepository for MockMemberRepository {
+    fn create(&mut self, new_member: NewMember) -> Result<Member, DbError> {
+        if self.should_fail {
+            return Err(DbError::ConnectionError("Simulated DB error".to_string()));
+        }
+
+        let key = (new_member.server_id, new_member.user_id);
+        if self.members.contains_key(&key) {
+            return Err(DbError::AlreadyExists);
+        }
+
+        let member = Member {
+            server_id: new_member.server_id,
+            user_id: new_member.user_id,
+            role: new_member.role,
+            joined_date: new_member.joined_date,
+        };
+
+        self.members.insert(key, member.clone());
+        Ok(member)
+    }
+
+    fn find_by_server_and_user(&mut self, server_id: Uuid, user_id: Uuid) -> Result<Option<Member>, DbError> {
+        if self.should_fail {
+            return Err(DbError::ConnectionError("Simulated DB error".to_string()));
+        }
+        Ok(self.members.get(&(server_id, user_id)).cloned())
+    }
+
+    fn find_by_server(&mut self, server_id: Uuid) -> Result<Vec<Member>, DbError> {
+        if self.should_fail {
+            return Err(DbError::ConnectionError("Simulated DB error".to_string()));
+        }
+        Ok(self.members
+            .values()
+            .filter(|m| m.server_id == server_id)
+            .cloned()
+            .collect())
+    }
+
+    fn find_servers_by_user(&mut self, user_id: Uuid) -> Result<Vec<Uuid>, DbError> {
+        if self.should_fail {
+            return Err(DbError::ConnectionError("Simulated DB error".to_string()));
+        }
+        Ok(self.members
+            .values()
+            .filter(|m| m.user_id == user_id)
+            .map(|m| m.server_id)
+            .collect())
+    }
+
+    fn update_role(&mut self, server_id: Uuid, user_id: Uuid, changes: UpdateMember) -> Result<Member, DbError> {
+        if self.should_fail {
+            return Err(DbError::ConnectionError("Simulated DB error".to_string()));
+        }
+
+        let member = self.members
+            .get_mut(&(server_id, user_id))
+            .ok_or(DbError::NotFound)?;
+
+        if let Some(role) = changes.role {
+            member.role = role;
+        }
+
+        Ok(member.clone())
+    }
+
+    fn delete(&mut self, server_id: Uuid, user_id: Uuid) -> Result<bool, DbError> {
+        if self.should_fail {
+            return Err(DbError::DeleteError("Simulated DB error".to_string()));
+        }
+        Ok(self.members.remove(&(server_id, user_id)).is_some())
+    }
+}
+
+// ============================================================================
+// MOCK SERVER REPOSITORY
+// ============================================================================
+struct MockServerRepository {
+    servers: HashMap<Uuid, Server>,
+    should_fail: bool,
+}
+
+impl MockServerRepository {
+    fn new() -> Self {
+        Self {
+            servers: HashMap::new(),
+            should_fail: false,
+        }
+    }
+
+    fn add_server(&mut self, server: Server) {
+        self.servers.insert(server.id, server);
+    }
+}
+
+impl ServerRepository for MockServerRepository {
+    fn create(&mut self, new_server: NewServer) -> Result<Server, DbError> {
+        if self.should_fail {
+            return Err(DbError::ConnectionError("Simulated DB error".to_string()));
+        }
+
+        let server = Server {
+            id: Uuid::new_v4(),
+            name: new_server.name,
+            icon_url: new_server.icon_url,
+            owner_id: new_server.owner_id,
+        };
+
+        self.servers.insert(server.id, server.clone());
+        Ok(server)
+    }
+
+    fn find_by_id(&mut self, server_id: Uuid) -> Result<Option<Server>, DbError> {
+        if self.should_fail {
+            return Err(DbError::ConnectionError("Simulated DB error".to_string()));
+        }
+        Ok(self.servers.get(&server_id).cloned())
+    }
+
+    fn find_by_user(&mut self, _user_id: Uuid) -> Result<Vec<Server>, DbError> {
+        if self.should_fail {
+            return Err(DbError::ConnectionError("Simulated DB error".to_string()));
+        }
+        Ok(Vec::new())
+    }
+
+    fn update(&mut self, server_id: Uuid, changes: UpdateServer) -> Result<Server, DbError> {
+        if self.should_fail {
+            return Err(DbError::ConnectionError("Simulated DB error".to_string()));
+        }
+
+        let server = self.servers
+            .get_mut(&server_id)
+            .ok_or(DbError::NotFound)?;
+
+        if let Some(name) = changes.name {
+            server.name = name;
+        }
+        if let Some(icon_url) = changes.icon_url {
+            server.icon_url = Some(icon_url);
+        }
+
+        Ok(server.clone())
+    }
+
+    fn delete(&mut self, server_id: Uuid) -> Result<bool, DbError> {
+        if self.should_fail {
+            return Err(DbError::DeleteError("Simulated DB error".to_string()));
+        }
+        Ok(self.servers.remove(&server_id).is_some())
+    }
+
+    fn update_owner(&mut self, server_id: Uuid, new_owner_id: Uuid) -> Result<Server, DbError> {
+        if self.should_fail {
+            return Err(DbError::ConnectionError("Simulated DB error".to_string()));
+        }
+
+        let server = self.servers
+            .get_mut(&server_id)
+            .ok_or(DbError::NotFound)?;
+
+        server.owner_id = new_owner_id;
+
+        Ok(server.clone())
+    }
+}
+
+// ============================================================================
+// TESTS
+// ============================================================================
 #[cfg(test)]
 mod success_cases {
     use super::*;
 
     #[test]
-    fn test_create_link_success() {
-        let mut repo = MockLinkRepository::new();
-        let mut service = LinkService::new(&mut repo);
+    fn test_create_link_as_admin() {
+        let mut link_repo = MockLinkRepository::new();
+        let mut member_repo = MockMemberRepository::new();
+        let mut server_repo = MockServerRepository::new();
 
         let server_id = Uuid::new_v4();
-        let duration = 3600; // 1 heure
+        let user_id = Uuid::new_v4();
 
-        let result = service.create_link(server_id, duration);
+        // Ajouter le membre comme admin (role 1)
+        let member = Member {
+            server_id,
+            user_id,
+            role: 1,
+            joined_date: Utc::now(),
+        };
+        member_repo.add_member(member);
+
+        let mut service = LinkService::new(&mut link_repo, &mut member_repo, &mut server_repo);
+
+        let result = service.create_link(server_id, user_id);
 
         assert!(result.is_ok());
         let link = result.unwrap();
         assert_eq!(link.server_id, server_id);
-        assert_eq!(link.duration, duration);
+        assert!(!link.code.is_empty());
     }
 
     #[test]
-    fn test_create_link_with_different_durations() {
-        let mut repo = MockLinkRepository::new();
-        let mut service = LinkService::new(&mut repo);
+    fn test_create_link_as_owner() {
+        let mut link_repo = MockLinkRepository::new();
+        let mut member_repo = MockMemberRepository::new();
+        let mut server_repo = MockServerRepository::new();
 
         let server_id = Uuid::new_v4();
+        let user_id = Uuid::new_v4();
 
-        // Lien court (1h)
-        let link1 = service.create_link(server_id, 3600).unwrap();
-        assert_eq!(link1.duration, 3600);
+        // Ajouter le membre comme owner (role 2)
+        let member = Member {
+            server_id,
+            user_id,
+            role: 2,
+            joined_date: Utc::now(),
+        };
+        member_repo.add_member(member);
 
-        // Lien moyen (24h)
-        let link2 = service.create_link(server_id, 86400).unwrap();
-        assert_eq!(link2.duration, 86400);
+        let mut service = LinkService::new(&mut link_repo, &mut member_repo, &mut server_repo);
 
-        // Lien long (7j)
-        let link3 = service.create_link(server_id, 604800).unwrap();
-        assert_eq!(link3.duration, 604800);
-    }
-
-    #[test]
-    fn test_get_links_by_server_success() {
-        let mut repo = MockLinkRepository::new();
-        let mut service = LinkService::new(&mut repo);
-
-        let server_id = Uuid::new_v4();
-
-        // Crée plusieurs liens pour le même serveur
-        service.create_link(server_id, 3600).unwrap();
-        service.create_link(server_id, 7200).unwrap();
-        service.create_link(server_id, 10800).unwrap();
-
-        let result = service.get_links_by_server(server_id);
+        let result = service.create_link(server_id, user_id);
 
         assert!(result.is_ok());
-        let links = result.unwrap();
-        assert_eq!(links.len(), 3);
     }
 
     #[test]
-    fn test_get_link_by_id_success() {
-        let mut repo = MockLinkRepository::new();
-        let mut service = LinkService::new(&mut repo);
+    fn test_join_with_code_success() {
+        let mut link_repo = MockLinkRepository::new();
+        let mut member_repo = MockMemberRepository::new();
+        let mut server_repo = MockServerRepository::new();
 
         let server_id = Uuid::new_v4();
-        let created_link = service.create_link(server_id, 3600).unwrap();
+        let user_id = Uuid::new_v4();
 
-        let result = service.get_link_by_id(created_link.id);
+        // Créer un serveur
+        let server = Server {
+            id: server_id,
+            name: "Test Server".to_string(),
+            icon_url: None,
+            owner_id: Uuid::new_v4(),
+        };
+        server_repo.add_server(server);
+
+        // Créer un lien
+        let link = Link {
+            id: Uuid::new_v4(),
+            server_id,
+            code: "JOINCODE".to_string(),
+        };
+        link_repo.add_link(link);
+
+        let mut service = LinkService::new(&mut link_repo, &mut member_repo, &mut server_repo);
+
+        let result = service.join_with_code("JOINCODE", user_id);
 
         assert!(result.is_ok());
-        let link = result.unwrap();
-        assert!(link.is_some());
-        let link = link.unwrap();
-        assert_eq!(link.id, created_link.id);
-        assert_eq!(link.server_id, server_id);
+        assert_eq!(result.unwrap(), server_id);
     }
 
     #[test]
-    fn test_update_link_success() {
-        let mut repo = MockLinkRepository::new();
-        let mut service = LinkService::new(&mut repo);
+    fn test_get_links_by_server_as_admin() {
+        let mut link_repo = MockLinkRepository::new();
+        let mut member_repo = MockMemberRepository::new();
+        let mut server_repo = MockServerRepository::new();
 
         let server_id = Uuid::new_v4();
-        let link = service.create_link(server_id, 3600).unwrap();
+        let user_id = Uuid::new_v4();
 
-        // Met à jour la durée
-        let changes = UpdateLink { duration: Some(7200) };
-        let result = service.update_link(link.id, changes);
+        // Membre admin
+        let member = Member {
+            server_id,
+            user_id,
+            role: 1,
+            joined_date: Utc::now(),
+        };
+        member_repo.add_member(member);
+
+        // Ajouter des liens
+        link_repo.add_link(Link {
+            id: Uuid::new_v4(),
+            server_id,
+            code: "LINK1".to_string(),
+        });
+        link_repo.add_link(Link {
+            id: Uuid::new_v4(),
+            server_id,
+            code: "LINK2".to_string(),
+        });
+
+        let mut service = LinkService::new(&mut link_repo, &mut member_repo, &mut server_repo);
+
+        let result = service.get_links_by_server(server_id, user_id);
 
         assert!(result.is_ok());
-        let updated_link = result.unwrap();
-        assert_eq!(updated_link.duration, 7200);
+        assert_eq!(result.unwrap().len(), 2);
     }
 
     #[test]
-    fn test_delete_link_success() {
-        let mut repo = MockLinkRepository::new();
-        let mut service = LinkService::new(&mut repo);
+    fn test_update_link_as_admin() {
+        let mut link_repo = MockLinkRepository::new();
+        let mut member_repo = MockMemberRepository::new();
+        let mut server_repo = MockServerRepository::new();
 
         let server_id = Uuid::new_v4();
-        let link = service.create_link(server_id, 3600).unwrap();
+        let user_id = Uuid::new_v4();
+        let link_id = Uuid::new_v4();
 
-        let result = service.delete_link(link.id);
+        // Membre admin
+        let member = Member {
+            server_id,
+            user_id,
+            role: 1,
+            joined_date: Utc::now(),
+        };
+        member_repo.add_member(member);
+
+        // Lien existant
+        link_repo.add_link(Link {
+            id: link_id,
+            server_id,
+            code: "OLDCODE".to_string(),
+        });
+
+        let mut service = LinkService::new(&mut link_repo, &mut member_repo, &mut server_repo);
+
+        let result = service.update_link(link_id, user_id);
+
+        assert!(result.is_ok());
+        let updated = result.unwrap();
+        assert_ne!(updated.code, "OLDCODE"); // Le code a changé
+    }
+
+    #[test]
+    fn test_delete_link_as_admin() {
+        let mut link_repo = MockLinkRepository::new();
+        let mut member_repo = MockMemberRepository::new();
+        let mut server_repo = MockServerRepository::new();
+
+        let server_id = Uuid::new_v4();
+        let user_id = Uuid::new_v4();
+        let link_id = Uuid::new_v4();
+
+        // Membre admin
+        let member = Member {
+            server_id,
+            user_id,
+            role: 1,
+            joined_date: Utc::now(),
+        };
+        member_repo.add_member(member);
+
+        // Lien existant
+        link_repo.add_link(Link {
+            id: link_id,
+            server_id,
+            code: "DELETE_ME".to_string(),
+        });
+
+        let mut service = LinkService::new(&mut link_repo, &mut member_repo, &mut server_repo);
+
+        let result = service.delete_link(link_id, user_id);
 
         assert!(result.is_ok());
         assert!(result.unwrap());
-
-        // Vérifie que le lien n'existe plus
-        let find_result = service.get_link_by_id(link.id).unwrap();
-        assert!(find_result.is_none());
     }
 }
 
@@ -203,107 +496,148 @@ mod error_cases {
     use super::*;
 
     #[test]
-    fn test_create_link_database_error() {
-        let mut repo = MockLinkRepository::new();
-        repo.simulate_failure();
-        let mut service = LinkService::new(&mut repo);
+    fn test_create_link_as_member_unauthorized() {
+        let mut link_repo = MockLinkRepository::new();
+        let mut member_repo = MockMemberRepository::new();
+        let mut server_repo = MockServerRepository::new();
 
         let server_id = Uuid::new_v4();
+        let user_id = Uuid::new_v4();
 
-        let result = service.create_link(server_id, 3600);
+        // Membre normal (role 0)
+        let member = Member {
+            server_id,
+            user_id,
+            role: 0,
+            joined_date: Utc::now(),
+        };
+        member_repo.add_member(member);
+
+        let mut service = LinkService::new(&mut link_repo, &mut member_repo, &mut server_repo);
+
+        let result = service.create_link(server_id, user_id);
 
         assert!(result.is_err());
-        assert!(matches!(result.unwrap_err(), LinkServiceError::ConnectionError(_)));
+        assert!(matches!(result.unwrap_err(), LinkServiceError::Unauthorized));
     }
 
     #[test]
-    fn test_get_link_by_id_not_found() {
-        let mut repo = MockLinkRepository::new();
-        let mut service = LinkService::new(&mut repo);
-
-        let random_id = Uuid::new_v4();
-
-        let result = service.get_link_by_id(random_id);
-
-        assert!(result.is_ok());
-        assert!(result.unwrap().is_none());
-    }
-
-    #[test]
-    fn test_get_links_by_server_database_error() {
-        let mut repo = MockLinkRepository::new();
-        repo.simulate_failure();
-        let mut service = LinkService::new(&mut repo);
+    fn test_create_link_not_member() {
+        let mut link_repo = MockLinkRepository::new();
+        let mut member_repo = MockMemberRepository::new();
+        let mut server_repo = MockServerRepository::new();
 
         let server_id = Uuid::new_v4();
+        let user_id = Uuid::new_v4();
 
-        let result = service.get_links_by_server(server_id);
+        let mut service = LinkService::new(&mut link_repo, &mut member_repo, &mut server_repo);
+
+        let result = service.create_link(server_id, user_id);
 
         assert!(result.is_err());
-        assert!(matches!(result.unwrap_err(), LinkServiceError::ConnectionError(_)));
+        assert!(matches!(result.unwrap_err(), LinkServiceError::NotMember));
     }
 
     #[test]
-    fn test_update_link_not_found() {
-        let mut repo = MockLinkRepository::new();
-        let mut service = LinkService::new(&mut repo);
+    fn test_join_with_code_invalid_code() {
+        let mut link_repo = MockLinkRepository::new();
+        let mut member_repo = MockMemberRepository::new();
+        let mut server_repo = MockServerRepository::new();
 
-        let random_id = Uuid::new_v4();
-        let changes = UpdateLink { duration: Some(7200) };
+        let user_id = Uuid::new_v4();
 
-        let result = service.update_link(random_id, changes);
+        let mut service = LinkService::new(&mut link_repo, &mut member_repo, &mut server_repo);
+
+        let result = service.join_with_code("INVALID", user_id);
 
         assert!(result.is_err());
         assert!(matches!(result.unwrap_err(), LinkServiceError::NotFound));
     }
 
     #[test]
-    fn test_update_link_database_error() {
-        let mut repo = MockLinkRepository::new();
-        
-        // Créer le link
-        let link = {
-            let mut service = LinkService::new(&mut repo);
-            service.create_link(Uuid::new_v4(), 3600).unwrap()
+    fn test_join_with_code_already_member() {
+        let mut link_repo = MockLinkRepository::new();
+        let mut member_repo = MockMemberRepository::new();
+        let mut server_repo = MockServerRepository::new();
+
+        let server_id = Uuid::new_v4();
+        let user_id = Uuid::new_v4();
+
+        // Serveur existe
+        let server = Server {
+            id: server_id,
+            name: "Test Server".to_string(),
+            icon_url: None,
+            owner_id: Uuid::new_v4(),
         };
-    
-        // Simuler l'échec
-        repo.simulate_failure();
-    
-        // Tester l'erreur
-        let mut service = LinkService::new(&mut repo);
-        let changes = UpdateLink { duration: Some(7200) };
-        let result = service.update_link(link.id, changes);
-    
+        server_repo.add_server(server);
+
+        // Lien existe
+        let link = Link {
+            id: Uuid::new_v4(),
+            server_id,
+            code: "JOINCODE".to_string(),
+        };
+        link_repo.add_link(link);
+
+        // L'utilisateur est déjà membre
+        let member = Member {
+            server_id,
+            user_id,
+            role: 0,
+            joined_date: Utc::now(),
+        };
+        member_repo.add_member(member);
+
+        let mut service = LinkService::new(&mut link_repo, &mut member_repo, &mut server_repo);
+
+        let result = service.join_with_code("JOINCODE", user_id);
+
         assert!(result.is_err());
-        assert!(matches!(result.unwrap_err(), LinkServiceError::ConnectionError(_)));
+        assert!(matches!(result.unwrap_err(), LinkServiceError::AlreadyExists));
+    }
+
+    #[test]
+    fn test_get_links_by_server_as_member_unauthorized() {
+        let mut link_repo = MockLinkRepository::new();
+        let mut member_repo = MockMemberRepository::new();
+        let mut server_repo = MockServerRepository::new();
+
+        let server_id = Uuid::new_v4();
+        let user_id = Uuid::new_v4();
+
+        // Membre normal (role 0)
+        let member = Member {
+            server_id,
+            user_id,
+            role: 0,
+            joined_date: Utc::now(),
+        };
+        member_repo.add_member(member);
+
+        let mut service = LinkService::new(&mut link_repo, &mut member_repo, &mut server_repo);
+
+        let result = service.get_links_by_server(server_id, user_id);
+
+        assert!(result.is_err());
+        assert!(matches!(result.unwrap_err(), LinkServiceError::Unauthorized));
     }
 
     #[test]
     fn test_delete_link_not_found() {
-        let mut repo = MockLinkRepository::new();
-        let mut service = LinkService::new(&mut repo);
+        let mut link_repo = MockLinkRepository::new();
+        let mut member_repo = MockMemberRepository::new();
+        let mut server_repo = MockServerRepository::new();
 
-        let random_id = Uuid::new_v4();
+        let user_id = Uuid::new_v4();
+        let link_id = Uuid::new_v4();
 
-        let result = service.delete_link(random_id);
+        let mut service = LinkService::new(&mut link_repo, &mut member_repo, &mut server_repo);
 
-        assert!(result.is_ok());
-        assert_eq!(result.unwrap(), false);
-    }
-
-    #[test]
-    fn test_delete_link_database_error() {
-        let mut repo = MockLinkRepository::new();
-        repo.simulate_failure();
-        let mut service = LinkService::new(&mut repo);
-
-        let random_id = Uuid::new_v4();
-
-        let result = service.delete_link(random_id);
+        let result = service.delete_link(link_id, user_id);
 
         assert!(result.is_err());
-        assert!(matches!(result.unwrap_err(), LinkServiceError::ConnectionError(_)));
+        assert!(matches!(result.unwrap_err(), LinkServiceError::NotFound));
     }
 }
 
@@ -313,88 +647,52 @@ mod edge_cases {
 
     #[test]
     fn test_get_links_empty_server() {
-        let mut repo = MockLinkRepository::new();
-        let mut service = LinkService::new(&mut repo);
+        let mut link_repo = MockLinkRepository::new();
+        let mut member_repo = MockMemberRepository::new();
+        let mut server_repo = MockServerRepository::new();
 
         let server_id = Uuid::new_v4();
+        let user_id = Uuid::new_v4();
 
-        let result = service.get_links_by_server(server_id);
+        // Membre admin
+        let member = Member {
+            server_id,
+            user_id,
+            role: 1,
+            joined_date: Utc::now(),
+        };
+        member_repo.add_member(member);
+
+        let mut service = LinkService::new(&mut link_repo, &mut member_repo, &mut server_repo);
+
+        let result = service.get_links_by_server(server_id, user_id);
 
         assert!(result.is_ok());
-        let links = result.unwrap();
-        assert_eq!(links.len(), 0);
+        assert_eq!(result.unwrap().len(), 0);
     }
 
     #[test]
-    fn test_create_link_with_zero_duration() {
-        let mut repo = MockLinkRepository::new();
-        let mut service = LinkService::new(&mut repo);
+    fn test_join_with_code_server_not_found() {
+        let mut link_repo = MockLinkRepository::new();
+        let mut member_repo = MockMemberRepository::new();
+        let mut server_repo = MockServerRepository::new();
 
         let server_id = Uuid::new_v4();
+        let user_id = Uuid::new_v4();
 
-        let result = service.create_link(server_id, 0);
+        // Lien existe mais serveur n'existe pas
+        let link = Link {
+            id: Uuid::new_v4(),
+            server_id,
+            code: "ORPHAN".to_string(),
+        };
+        link_repo.add_link(link);
 
-        assert!(result.is_ok());
-        let link = result.unwrap();
-        assert_eq!(link.duration, 0);
-    }
+        let mut service = LinkService::new(&mut link_repo, &mut member_repo, &mut server_repo);
 
-    #[test]
-    fn test_create_link_with_negative_duration() {
-        let mut repo = MockLinkRepository::new();
-        let mut service = LinkService::new(&mut repo);
+        let result = service.join_with_code("ORPHAN", user_id);
 
-        let server_id = Uuid::new_v4();
-
-        let result = service.create_link(server_id, -100);
-
-        assert!(result.is_ok());
-        let link = result.unwrap();
-        assert_eq!(link.duration, -100);
-    }
-
-    #[test]
-    fn test_multiple_links_same_server() {
-        let mut repo = MockLinkRepository::new();
-        let mut service = LinkService::new(&mut repo);
-
-        let server_id = Uuid::new_v4();
-
-        for i in 1..=10 {
-            service.create_link(server_id, i * 3600).unwrap();
-        }
-
-        let links = service.get_links_by_server(server_id).unwrap();
-        assert_eq!(links.len(), 10);
-    }
-
-    #[test]
-    fn test_update_link_duration_to_same_value() {
-        let mut repo = MockLinkRepository::new();
-        let mut service = LinkService::new(&mut repo);
-
-        let server_id = Uuid::new_v4();
-        let link = service.create_link(server_id, 3600).unwrap();
-
-        let changes = UpdateLink { duration: Some(3600) };
-        let result = service.update_link(link.id, changes);
-
-        assert!(result.is_ok());
-        assert_eq!(result.unwrap().duration, 3600);
-    }
-
-    #[test]
-    fn test_delete_already_deleted_link() {
-        let mut repo = MockLinkRepository::new();
-        let mut service = LinkService::new(&mut repo);
-
-        let server_id = Uuid::new_v4();
-        let link = service.create_link(server_id, 3600).unwrap();
-
-        let first_delete = service.delete_link(link.id).unwrap();
-        assert!(first_delete);
-
-        let second_delete = service.delete_link(link.id).unwrap();
-        assert!(!second_delete);
+        assert!(result.is_err());
+        assert!(matches!(result.unwrap_err(), LinkServiceError::ServerNotFound));
     }
 }

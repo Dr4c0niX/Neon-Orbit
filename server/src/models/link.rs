@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 use crate::schema::links;
 use crate::models::server::Server;
  
-#[derive(Debug, Serialize, Deserialize, Queryable, Identifiable, Selectable, Associations)]
+#[derive(Debug, Clone, Serialize, Deserialize, Queryable, Identifiable, Selectable, Associations)]
 #[diesel(table_name = links)]
 #[diesel(belongs_to(Server))]
 pub struct Link {

@@ -293,14 +293,14 @@ where
         }
 
         // 2. Vérifier que le nouveau owner est membre du serveur
-        let new_owner_member = self.member_repo
+        let _new_owner_member = self.member_repo
             .find_by_server_and_user(server_id, new_owner_id)
             .map_err(|e| ServerError::DatabaseError(format!("{:?}", e)))?
             .ok_or(ServerError::NotMember)?;
 
         // 3. Mettre à jour le owner_id du serveur
         use crate::models::server::UpdateServer;
-        let changes = UpdateServer {
+        let _changes = UpdateServer {
             name: None,
             icon_url: None,
         };
