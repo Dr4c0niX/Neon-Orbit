@@ -2,7 +2,7 @@ use diesel::prelude::*;
 use diesel::PgConnection;
 use uuid::Uuid;
 
-use crate::models::user::{User, NewUser, UpdateProfileRequest};
+use crate::models::user::{User, NewUser, UpdateProfileChangeset};
 use crate::repositories::traits::{UserRepository, DbError};
 use crate::schema::users;
 
@@ -69,7 +69,7 @@ impl<'a> UserRepository for DieselUserRepository<'a> {
     }
 
     // UPDATE users SET ... WHERE id = $1
-    fn update_profile(&mut self, user_id: Uuid, changes: UpdateProfileRequest) -> Result<User, DbError> {
+    fn update_profile(&mut self, user_id: Uuid, changes: UpdateProfileChangeset) -> Result<User, DbError> {
         diesel::update(users::table.find(user_id))
             .set(&changes)
             .get_result::<User>(self.conn)

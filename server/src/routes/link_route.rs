@@ -11,6 +11,7 @@ use uuid::Uuid;
 use crate::AppState;
 use crate::models::link::Link;
 use crate::repositories::link_repository::DieselLinkRepository;
+use crate::repositories::traits::LinkRepository;
 use crate::repositories::diesel::{member_repository::DieselMemberRepository, server_repository::DieselServerRepository};
 use crate::services::link_services::LinkService;
 use crate::services::jwt_service::JwtServiceImpl;
@@ -65,6 +66,11 @@ pub struct JoinResponse {
 
 #[derive(Deserialize)]
 pub struct JoinWithCodeBody {
+    pub code: String,
+}
+
+#[derive(Serialize)]
+pub struct LinkCodeResponse {
     pub code: String,
 }
 
@@ -143,6 +149,24 @@ pub async fn get_link_handler(
         Ok(None) => Err(StatusCode::NOT_FOUND),
         Err(crate::services::link_services::LinkServiceError::Unauthorized) => Err(StatusCode::UNAUTHORIZED),
         Err(crate::services::link_services::LinkServiceError::NotMember) => Err(StatusCode::UNAUTHORIZED),
+        Err(_) => Err(StatusCode::INTERNAL_SERVER_ERROR),
+    }
+}
+
+/// GET /links/:id/code - Récupérer le code d'invitation à partir d'un link_id
+pub async fn get_link_code_handler(
+    State(state): State<AppState>,
+    AuthUser(user_id): AuthUser,
+    Path(link_id): Path<Uuid>,
+) -> Result<Json<LinkCodeResponse>, StatusCode> {
+    let mut conn = state.db.get()
+        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+    
+    let mut link_repo = DieselLinkRepository::new(&mut conn);
+
+    match link_repo.find_by_id(link_id) {
+        Ok(Some(link)) => Ok(Json(LinkCodeResponse { code: link.code })),
+        Ok(None) => Err(StatusCode::NOT_FOUND),
         Err(_) => Err(StatusCode::INTERNAL_SERVER_ERROR),
     }
 }

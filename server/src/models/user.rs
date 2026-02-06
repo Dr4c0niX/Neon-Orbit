@@ -66,12 +66,33 @@ pub struct TokenResponse {
     pub token: String,
 }
 
-/// Client → Serveur : mise à jour du profil
-#[derive(Debug, Deserialize, AsChangeset)]
-#[diesel(table_name = users)]
+/// Client → Serveur : mise à jour du profil (ce que le client envoie)
+#[derive(Debug, Deserialize)]
 pub struct UpdateProfileRequest {
     pub username: Option<String>,
     pub biography: Option<String>,
     pub avatar_url: Option<String>,
+    pub code: Option<String>,
     pub link_id: Option<Uuid>,
+}
+
+/// Ce qui est appliqué en BDD 
+#[derive(Debug, AsChangeset)]
+#[diesel(table_name = users)]
+pub struct UpdateProfileChangeset {
+    pub username: Option<String>,
+    pub biography: Option<String>,
+    pub avatar_url: Option<String>,
+    pub link_id: Option<Uuid>,
+}
+
+impl From<&UpdateProfileRequest> for UpdateProfileChangeset {
+    fn from(req: &UpdateProfileRequest) -> Self {
+        Self {
+            username: req.username.clone(),
+            biography: req.biography.clone(),
+            avatar_url: req.avatar_url.clone(),
+            link_id: req.link_id,
+        }
+    }
 }

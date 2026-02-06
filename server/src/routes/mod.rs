@@ -66,6 +66,7 @@ pub fn create_router(ws_state: SharedState, app_state: AppState) -> Router {
     let link_routes = Router::new()
         .route("/servers/:server_id/links", post(link_route::create_link_handler))
         .route("/servers/:server_id/links", get(link_route::list_links_handler))
+        .route("/links/:id/code", get(link_route::get_link_code_handler))
         .route("/links/:id", get(link_route::get_link_handler))
         .route("/links/:id", patch(link_route::update_link_handler))
         .route("/links/:id", delete(link_route::delete_link_handler))

@@ -1,5 +1,5 @@
 use uuid::Uuid;
-use crate::models::user::{User, NewUser, UpdateProfileRequest};
+use crate::models::user::{User, NewUser, UpdateProfileChangeset};
 use crate::models::message::{Message, NewMessage, UpdateMessage};
 use chrono::{DateTime, Utc};
 use crate::models::server::{Server, NewServer, UpdateServer};
@@ -29,7 +29,7 @@ pub trait UserRepository {
     fn find_by_id(&mut self, id: Uuid) -> Result<Option<User>, DbError>;
     fn create(&mut self, new_user: NewUser) -> Result<User, DbError>;
     fn update_avatar(&mut self, user_id: Uuid, avatar_url: &str) -> Result<User, DbError>;
-    fn update_profile(&mut self, user_id: Uuid, changes: UpdateProfileRequest) -> Result<User, DbError>;
+    fn update_profile(&mut self, user_id: Uuid, changes: UpdateProfileChangeset) -> Result<User, DbError>;
 }
 
 // MESSAGE REPOSITORY (MongoDB - asynchrone)

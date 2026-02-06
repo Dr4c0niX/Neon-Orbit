@@ -9,6 +9,7 @@ use crate::AppState;
 use crate::services::jwt_service::JwtServiceImpl;
 use crate::services::traits::JwtService;
 use crate::repositories::diesel::user_repository::DieselUserRepository;
+use crate::repositories::link_repository::DieselLinkRepository;
 use crate::repositories::traits::UserRepository;
 use crate::services::user_services::{UserServiceImpl, UserService};
 use crate::models::user::UpdateProfileRequest;
@@ -123,8 +124,13 @@ pub async fn get_me(
         Ok(conn) => conn,
         Err(_) => return (StatusCode::INTERNAL_SERVER_ERROR, "Database connection error").into_response(),
     };
+    let mut conn2 = match state.db.get() {
+        Ok(c) => c,
+        Err(_) => return (StatusCode::INTERNAL_SERVER_ERROR, "Database connection error").into_response(),
+    };
     let mut repo = DieselUserRepository::new(&mut conn);
-    let mut service = UserServiceImpl::new(&mut repo);
+    let mut link_repo = DieselLinkRepository::new(&mut conn2);
+    let mut service = UserServiceImpl::new(&mut repo, &mut link_repo);
 
     match service.get_user_profile(user_id) {
         Ok(user) => (
@@ -183,9 +189,16 @@ pub async fn update_profile(
             "error": "Database connection error"
         }))).into_response(),
     };
+    let mut conn2 = match state.db.get() {
+        Ok(c) => c,
+        Err(_) => return (StatusCode::INTERNAL_SERVER_ERROR, Json(serde_json::json!({
+            "error": "Database connection error"
+        }))).into_response(),
+    };
     
     let mut repo = DieselUserRepository::new(&mut conn);
-    let mut service = UserServiceImpl::new(&mut repo);
+    let mut link_repo = DieselLinkRepository::new(&mut conn2);
+    let mut service = UserServiceImpl::new(&mut repo, &mut link_repo);
     
     match service.update_user_profile(user_id, request) {
         Ok(user) => (
@@ -213,6 +226,12 @@ pub async fn update_profile(
             StatusCode::CONFLICT,
             Json(serde_json::json!({
                 "error": "Username already exists"
+            }))
+        ).into_response(),
+        Err(crate::services::user_services::UserServiceError::InvalidCode) => (
+            StatusCode::NOT_FOUND,
+            Json(serde_json::json!({
+                "error": "Invalid invitation code"
             }))
         ).into_response(),
         Err(_) => (
