@@ -9,6 +9,7 @@ use serde::Deserialize;
 use uuid::Uuid;
 
 use crate::repositories::diesel::{member_repository::DieselMemberRepository, server_repository::DieselServerRepository};
+use crate::repositories::traits::MemberRepository;
 use crate::services::jwt_service::{JwtServiceImpl};
 use crate::services::server_services::ServerServiceImpl;
 use crate::services::traits::{
@@ -86,10 +87,10 @@ impl IntoResponse for ServerError {
         let (status, error_message) = match self {
             ServerError::AlreadyExists => (StatusCode::CONFLICT, "Le serveur existe déjà"),
             ServerError::NotFound => (StatusCode::NOT_FOUND, "Serveur non trouvé"),
-            ServerError::NotMember => (StatusCode::FORBIDDEN, "Vous n'êtes pas membre de ce serveur"),
+            ServerError::NotMember => (StatusCode::UNAUTHORIZED, "Vous n'êtes pas membre de ce serveur"),
             ServerError::AlreadyMember => (StatusCode::CONFLICT, "Vous êtes déjà membre de ce serveur"),
-            ServerError::Unauthorized => (StatusCode::FORBIDDEN, "Action non autorisée"),
-            ServerError::CannotLeaveAsOwner => (StatusCode::FORBIDDEN, "Le propriétaire ne peut pas quitter son propre serveur."),
+            ServerError::Unauthorized => (StatusCode::UNAUTHORIZED, "Action non autorisée"),
+            ServerError::CannotLeaveAsOwner => (StatusCode::UNAUTHORIZED, "Le propriétaire ne peut pas quitter son propre serveur."),
             _ => (StatusCode::INTERNAL_SERVER_ERROR, "Une erreur interne est survenue"),
         };
         (status, Json(serde_json::json!({ "error": error_message }))).into_response()
@@ -247,6 +248,7 @@ pub async fn update_server(
     match service.update_server(server_id, user_id, request) {
         Ok(server) => (StatusCode::OK, Json(server)).into_response(),
         Err(ServerError::NotFound) => (StatusCode::NOT_FOUND, Json(serde_json::json!({"error": "Server not found"}))).into_response(),
+        Err(ServerError::Unauthorized) => (StatusCode::UNAUTHORIZED, Json(serde_json::json!({"error": "Unauthorized"}))).into_response(),
         Err(ServerError::DatabaseError(msg)) => (StatusCode::INTERNAL_SERVER_ERROR, Json(serde_json::json!({"error": msg}))).into_response(),
         Err(_) => (StatusCode::INTERNAL_SERVER_ERROR, Json(serde_json::json!({"error": "Failed to update server"}))).into_response(),
     }
@@ -259,6 +261,22 @@ pub async fn update_server_avatar(
     Path(server_id): Path<Uuid>,
     mut multipart: Multipart,
 ) -> impl IntoResponse {
+    // 1. VÉRIFIER LES PERMISSIONS D'ABORD
+    let mut conn_check = match state.db.get() {
+        Ok(c) => c,
+        Err(_) => return (StatusCode::INTERNAL_SERVER_ERROR, "Database connection error").into_response(),
+    };
+    let mut member_repo_check = DieselMemberRepository::new(&mut conn_check);
+    
+    // Vérifier que l'utilisateur est owner
+    match member_repo_check.find_by_server_and_user(server_id, user_id) {
+        Ok(Some(member)) if member.role == 3 => {}, // Owner = role 3
+        Ok(Some(_)) => return ServerError::Unauthorized.into_response(),
+        Ok(None) => return ServerError::NotMember.into_response(),
+        Err(_) => return ServerError::DatabaseError("Permission check failed".into()).into_response(),
+    }
+    
+    // 2. ENSUITE traiter le fichier
     let mut icon_url = None;
 
     while let Some(field) = multipart.next_field().await.unwrap_or(None) {
@@ -309,9 +327,7 @@ pub async fn update_server_avatar(
 
     match service.update_server(server_id, user_id, request) {
         Ok(server) => (StatusCode::OK, Json(server)).into_response(),
-        Err(ServerError::NotFound) => (StatusCode::NOT_FOUND, Json(serde_json::json!({"error": "Server not found"}))).into_response(),
-        Err(ServerError::DatabaseError(msg)) => (StatusCode::INTERNAL_SERVER_ERROR, Json(serde_json::json!({"error": msg}))).into_response(),
-        Err(_) => (StatusCode::INTERNAL_SERVER_ERROR, Json(serde_json::json!({"error": "Failed to update server avatar"}))).into_response(),
+        Err(e) => e.into_response(),
     }
 }
 
