@@ -1,26 +1,14 @@
 # NEON ORBIT - Real Time Chat (RTC)
 
-Ce repository contient le code source de notre application de chat en temps réel **Neon Orbit**.
-Le projet est structuré en **Monorepo** et entièrement conteneurisé avec **Docker** pour garantir que tout le monde ait le même environnement de développement.
-
-## 🏗 Architecture Technique
-
-* **Client** : Next.js (React) - *Port 3000*
-* **Server** : Rust (Axum) - *Port 8080*
-* **Database 1** : PostgreSQL (Utilisateurs & Serveurs) - *Port 5432*
-* **Database 2** : MongoDB (Messages & Historique) - *Port 27017*
-* **Object Storage** : MinIO (S3-compatible) - *Port 9000 (API) & 9001 (Console)*
+Une application de **chat en temps réel** inspirée de Discord, construite avec **Rust** (backend) et **Next.js** (frontend).
 
 ---
 
 ## 🚀 Installation & Démarrage
 
-Suivez ces étapes scrupuleusement pour lancer le projet pour la première fois.
-
 ### 1. Pré-requis
-Assurez-vous d'avoir installé :
-* [Docker Desktop](https://www.docker.com/get-started/) (ou Docker Engine + Docker Compose)
-* Git
+- [Docker Desktop](https://www.docker.com/get-started/) (ou Docker Engine + Docker Compose)
+- Git
 
 ### 2. Cloner le projet
 ```bash
@@ -30,7 +18,7 @@ cd <NOM_DU_DOSSIER>
 
 ### 3. Configuration de l'environnement
 
-Créez un fichier .env à la racine du projet (au même niveau que docker-compose.yml) en copiant l'exemple ci-dessous (changez avec vos valeurs):
+Créez un fichier `.env` à la racine :
 ```bash
 # .env
 POSTGRES_USER=your_user
@@ -43,49 +31,201 @@ MONGO_PASSWORD=your_password
 MINIO_ROOT_USER=your_user
 MINIO_ROOT_PASSWORD=your_password
 
-JWT_SECRET=jwt_token_de_securiter 
+JWT_SECRET=votre_secret_jwt
 ```
 
-Dans le dossier **/client**, créez un fichier .env.local et copiez dedans le contenu suivant (le même que dans le fichier .env.example du /client):
+Dans /client, créez `.env.local` :
 ```bash
 # /client/.env.local
 NEXT_PUBLIC_API_URL=http://localhost:8080
 NEXT_PUBLIC_MINIO_URL=http://localhost:9000
 ```
-N'hésitez pas à changer le contenu des deux variables si vos serveurs Rust et/ou MinIO ne sont pas hebergés en local, ou s'ils ne sont pas sur les ports 8080 et 9000. 
 
 ### 4. Lancer l'application
-
-Pour lancer l'application en une seule commande, exécutez:
 ```bash
 docker-compose up --build
 ```
 
-La première fois, cette commande va télécharger les images, compiler les dépendances Rust et installer les node_modules. Cela peut prendre quelques minutes.
+La première fois, cette commande va télécharger les images, compiler les dépendances Rust et installer les node_modules. **Cela peut prendre quelques minutes.**
 
 ### 5. Arrêter l'application
-
-Pour arrêter les serveurs faites  *CTRL + C* dans le terminal ou :
-```bash 
-docker-compose down
-```
-
-Si vous souhaitez supprimer toutes les données des bases de données, faites: 
 ```bash
+# Arrêt simple (conserve les données)
+docker-compose down
+
+# Arrêt et suppression des volumes (⚠️ supprime les données)
 docker-compose down -v
 ```
 
-## 🛠 Accès & Développement
+---
 
-Une fois les conteneurs lancés :
+## 🎯 But du projet
 
-| Service              | URL / Accès           | Description (visualisation)                                           |
-|----------------------|-----------------------|-----------------------------------------------------------------------|
-| **Frontend**         | http://localhost:3000 | Interface utilisateur, ouvrir cette adresse dans votre navigateur web |
-| **Backend API**      | http://localhost:8080 | API REST & Websocket, ouvrir cette adresse dans votre navigateur web  |
-| BDD PostgreSQL       | localhost:5432        | Utiliser un client SQL (ex HeidiSQL) ou une extension VSCode          |
-| BDD MongoDB          | localhost:27017       | Utiliser un client comme Compass                                      |
-| **MinIO API**        | http://localhost:9000 | API S3 pour le stockage d'objets (utilisée par le serveur Rust)       |
-| **MinIO Console**    | http://localhost:9001 | Interface web pour gérer les buckets et fichiers                      |
+**Neon Orbit** est un **Discord-like** visant à offrir :
+- Des serveurs et channels pour organiser les discussions
+- Une messagerie **temps réel** via WebSocket
+- La gestion de la présence et des indicateurs de frappe
+- Le partage de fichiers (avatars, icônes, pièces jointes)
+- Un système de permissions clair (owner/admin/member)
 
-Les identifiants pour vos bases de données et MinIO sont ceux que vous définissez dans le *.env*.
+---
+
+## ✨ Features principales
+
+- ✅ Messagerie temps réel (WebSocket)
+- ✅ Présence en ligne & typing
+- ✅ Upload d’avatars/icônes via MinIO
+- ✅ Liens d’invitation
+- ✅ Auth JWT + bcrypt
+
+### ✅ Features bonus (ajouts)
+- ✅ Kick de membres
+- ✅ Meilleur profil (biographie + ciblage vers un serveur)
+- ✅ Emoji / Unicode dans les messages
+- ✅ Édition de message
+
+---
+
+## 🏗 Architecture Technique (vue rapide)
+
+| Composant   | Technologie | Rôle |
+|------------|------------|------|
+| Frontend   | Next.js     | UI/UX |
+| Backend    | Rust (Axum) | API REST + WebSocket |
+| PostgreSQL | Diesel      | Utilisateurs, serveurs, membres |
+| MongoDB    | Driver officiel | Messages & historique |
+| MinIO (S3) | rust-s3     | Fichiers & images |
+
+---
+
+## 🔧 Architecture Backend (Rust) — détail
+
+### Organisation globale
+Le backend suit une **Clean Architecture** :
+
+- **Routes** : reçoivent la requête HTTP/WS et extraient les données  
+- **Services** : appliquent la logique métier (permissions, règles)  
+- **Repositories** : communiquent avec la DB via des traits  
+- **Models** : structures de données (DTO / schéma)
+
+Dossier principal : [server/src](server/src)
+
+### Flux d’une requête type
+```
+Client → Routes → Services → Repositories → DB
+```
+
+### Répartition des responsabilités
+- **Routes** : validation basique + mapping vers les services  
+- **Services** : règles métiers (ex: permissions, ownership)  
+- **Repositories** : accès DB (PostgreSQL / MongoDB)  
+- **WebSocket** : temps réel (présence, typing, messages)
+
+### Pourquoi des traits ?
+Les **traits** sont des “interfaces” en Rust.  
+Ils décrivent **ce qu’on peut faire** sans lier le code à une base de données concrète.
+
+- Traits de services : [server/src/services/traits.rs](server/src/services/traits.rs)  
+- Traits de repositories : [server/src/repositories/traits.rs](server/src/repositories/traits.rs)
+
+Exemple simple :
+- Le service “Message” dépend d’un trait `MessageRepository`
+- En prod → implémentation MongoDB  
+- En tests → mock en mémoire  
+
+Résultat : **tests rapides et sans DB**.
+
+---
+
+## 🧪 Tests sans base de données
+
+Grâce aux traits, on peut injecter un **mock repository** au lieu de PostgreSQL/MongoDB.  
+Cela permet des tests **stables**, **rapides** et **isolés**.
+
+Guide complet : [server/TEST.md](server/TEST.md)
+
+---
+
+## 🛣 Routes (résumé)
+
+Routes principales définies dans [server/src/routes/mod.rs](server/src/routes/mod.rs)
+
+- **Auth & Profil** : inscription, connexion, profil, avatar  
+- **Serveurs** : création, listing, édition, suppression, transfert  
+- **Channels** : création, listing, modification, suppression  
+- **Membres** : join/leave, rôles, kick  
+- **Liens** : création et utilisation d’invitations  
+- **Messages** : suppression HTTP  
+- **WebSocket** : /ws (messages, typing, présence, édition)
+
+Spécifications WebSocket : [server/src/websocket/Socket.md](server/src/websocket/Socket.md)
+
+---
+
+## 🗄 Schéma base de données (PostgreSQL)
+
+Schéma réel (diagramme) : [schéma-bd-v1.svg](sch%C3%A9ma-bd-v1.svg)  
+SQL source : [server/migrations/2026-01-27-150943-0000_create_initial_tables/up.sql](server/migrations/2026-01-27-150943-0000_create_initial_tables/up.sql)
+
+| Table     | Rôle | Champs principaux |
+|----------|------|------------------|
+| `users`  | Comptes utilisateurs | `id`, `username`, `email`, `password`, `biography`, `avatar_url`, `created_at` |
+| `servers` | Espaces de discussion | `id`, `name`, `icon_url`, `owner_id` |
+| `channels` | Salons d’un serveur | `id`, `server_id`, `name` |
+| `members` | Liaison user ↔ server + rôle | `server_id`, `user_id`, `role`, `joined_date` |
+| `links` | Invitations | `id`, `server_id`, `code` |
+
+> Les messages sont stockés séparément dans **MongoDB** (collection `messages`) pour optimiser l’écriture temps réel.
+
+---
+
+## 📦 Dépendances importantes
+
+### Backend (Rust)
+- axum : routing HTTP + WebSocket  
+- tokio : runtime async  
+- diesel + diesel_migrations : ORM et migrations PostgreSQL  
+- mongodb : driver officiel MongoDB  
+- jsonwebtoken + bcrypt : auth  
+- rust-s3 : upload vers MinIO  
+- serde + serde_json : (dé)serialization JSON  
+
+Référence : [server/Cargo.toml](server/Cargo.toml)
+
+### Frontend (Next.js)
+- next + react + react-dom : base UI  
+- axios : appels API  
+- three + postprocessing + motion : effets/animations  
+- tailwindcss + eslint : tooling et style  
+
+Référence : [client/package.json](client/package.json)
+
+---
+
+## 🧱 Architecture Frontend (Next.js)
+
+Organisation principale :
+
+```
+client/src/
+├── app/            # App Router (pages)
+│   ├── (public)/   # pages publiques
+│   ├── login/      # page login
+│   └── register/   # page register
+├── components/     # composants réutilisables
+├── context/        # AuthContext (état auth global)
+└── services/       # appels API / helpers
+```
+
+Référence : [client/src](client/src)
+
+---
+
+## 📚 Docs utiles
+
+- Spécifications WebSocket : [server/src/websocket/Socket.md](server/src/websocket/Socket.md)
+- Guide des tests : [server/TEST.md](server/TEST.md)
+
+--- 
+
+se projet à était réalisé dans le cadre du projet T-JSF-600 - RTC à l'Epitech.
