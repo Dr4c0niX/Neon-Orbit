@@ -1,4 +1,4 @@
-use crate::models::user::{User, NewUser};
+use crate::models::user::{User, NewUser, UpdateProfileRequest};
 use crate::repositories::traits::{UserRepository, DbError};
 use std::collections::HashMap;
 use uuid::Uuid;
@@ -70,6 +70,8 @@ impl UserRepository for MockUserRepository {
             password: new_user.password,
             created_at: Utc::now(),
             avatar_url: new_user.avatar_url,
+            biography: None,
+            link_id: None,
         };
 
         self.users.insert(user.username.clone(), user.clone());
@@ -91,6 +93,44 @@ impl UserRepository for MockUserRepository {
 
         Ok(user.clone())
     }
+
+    fn update_profile(&mut self, user_id: Uuid, changes: UpdateProfileRequest) -> Result<User, DbError> {
+    if self.should_fail {
+        return Err(DbError::ConnectionError("Simulated DB error".to_string()));
+    }
+
+    // Vérifier les conflits AVANT de modifier
+    if let Some(ref username) = changes.username {
+        if self.users.values().any(|u| u.username == *username && u.id != user_id) {
+            return Err(DbError::AlreadyExists);
+        }
+    }
+
+    // Maintenant on peut modifier
+    let user = self.users
+        .values_mut()
+        .find(|u| u.id == user_id)
+        .ok_or(DbError::NotFound)?;
+
+    if let Some(username) = changes.username {
+        user.username = username;
+    }
+    
+    if let Some(biography) = changes.biography {
+        user.biography = Some(biography);
+    }
+
+    if let Some(avatar_url) = changes.avatar_url {
+        user.avatar_url = Some(avatar_url);
+    }
+
+    if let Some(link_id) = changes.link_id {
+        user.link_id = Some(link_id);
+    }
+
+    Ok(user.clone())
+    }
+
 }
 
 #[cfg(test)]
@@ -108,6 +148,8 @@ mod success_cases {
             password: "hashed_password".to_string(),
             created_at: Utc::now(),
             avatar_url: None,
+            biography: None,
+            link_id: None,
         };
         
         repo.add_user(user.clone());
@@ -131,6 +173,8 @@ mod success_cases {
             password: "hashed_password".to_string(),
             created_at: Utc::now(),
             avatar_url: None,
+            biography: None,
+            link_id: None,
         };
         
         repo.add_user(user.clone());
@@ -152,6 +196,7 @@ mod success_cases {
             email: "new@example.com".to_string(),
             password: "hashed_pass".to_string(),
             avatar_url: None,
+            biography: None,
         };
 
         let result = repo.create(new_user);
@@ -171,6 +216,7 @@ mod success_cases {
             email: "avatar@example.com".to_string(),
             password: "hashed_pass".to_string(),
             avatar_url: Some("https://example.com/avatar.png".to_string()),
+            biography: None,
         };
 
         let result = repo.create(new_user);
@@ -191,6 +237,8 @@ fn test_find_by_id_success() {
         password: "hashed_password".to_string(),
         created_at: Utc::now(),
         avatar_url: None,
+            biography: None,
+            link_id: None,
     };
     let user_id = user.id;
     
@@ -215,6 +263,8 @@ fn test_update_avatar_success() {
         password: "hashed_password".to_string(),
         created_at: Utc::now(),
         avatar_url: None,
+            biography: None,
+            link_id: None,
     };
     let user_id = user.id;
     
@@ -238,6 +288,8 @@ fn test_update_avatar_replaces_existing() {
         password: "hashed_password".to_string(),
         created_at: Utc::now(),
         avatar_url: Some("https://example.com/old-avatar.png".to_string()),
+            biography: None,
+            link_id: None,
     };
     let user_id = user.id;
     
@@ -284,6 +336,7 @@ mod error_cases {
             email: "first@example.com".to_string(),
             password: "hash1".to_string(),
             avatar_url: None,
+            biography: None,
         };
 
         let user2 = NewUser {
@@ -291,6 +344,7 @@ mod error_cases {
             email: "second@example.com".to_string(),
             password: "hash2".to_string(),
             avatar_url: None,
+            biography: None,
         };
 
         repo.create(user1).unwrap();
@@ -309,6 +363,7 @@ mod error_cases {
             email: "duplicate@example.com".to_string(),
             password: "hash1".to_string(),
             avatar_url: None,
+            biography: None,
         };
 
         let user2 = NewUser {
@@ -316,6 +371,7 @@ mod error_cases {
             email: "duplicate@example.com".to_string(),
             password: "hash2".to_string(),
             avatar_url: None,
+            biography: None,
         };
 
         repo.create(user1).unwrap();
@@ -357,6 +413,7 @@ mod error_cases {
             email: "test@example.com".to_string(),
             password: "hashed_pass".to_string(),
             avatar_url: None,
+            biography: None,
         };
 
         let result = repo.create(new_user);
@@ -409,6 +466,8 @@ fn test_update_avatar_connection_error() {
         password: "hashed_password".to_string(),
         created_at: Utc::now(),
         avatar_url: None,
+            biography: None,
+            link_id: None,
     };
     let user_id = user.id;
     
@@ -437,6 +496,8 @@ mod edge_cases {
             password: "hashed_password".to_string(),
             created_at: Utc::now(),
             avatar_url: None,
+            biography: None,
+            link_id: None,
         };
         let user_id = user.id;
         
@@ -459,6 +520,8 @@ mod edge_cases {
             password: "hashed_password".to_string(),
             created_at: Utc::now(),
             avatar_url: None,
+            biography: None,
+            link_id: None,
         };
         let user_id = user.id;
         
@@ -480,6 +543,7 @@ mod edge_cases {
             email: "test@example.com".to_string(),
             password: "hashed_pass".to_string(),
             avatar_url: None,
+            biography: None,
         };
 
         let result = repo.create(new_user);

@@ -5,4 +5,6 @@ pub mod state;
 
 // Module de tests, compilé uniquement avec `cargo test`
 #[cfg(test)]
-mod tests;
+mod tests_mock_socket;
+#[cfg(test)]
+mod tests_mock_general;

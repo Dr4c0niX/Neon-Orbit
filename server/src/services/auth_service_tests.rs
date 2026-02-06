@@ -1,4 +1,4 @@
-use crate::models::user::{User, NewUser, RegisterRequest, LoginRequest};
+use crate::models::user::{User, NewUser, RegisterRequest, LoginRequest, UpdateProfileRequest};
 use crate::repositories::traits::{UserRepository, DbError};
 use crate::services::auth_service::AuthServiceImpl;
 use crate::services::traits::{AuthService, AuthError, JwtService, JwtError, Claims};
@@ -72,10 +72,16 @@ impl UserRepository for MockUserRepository {
             password: new_user.password,
             created_at: Utc::now(),
             avatar_url: new_user.avatar_url,
+            biography: None,
+            link_id: None,
         };
 
         self.users.insert(user.username.clone(), user.clone());
         Ok(user)
+    }
+
+    fn update_profile(&mut self, _user_id: Uuid, _changes: UpdateProfileRequest) -> Result<User, DbError> {
+    unimplemented!("Not needed for auth tests")
     }
 
     fn update_avatar(&mut self, user_id: Uuid, avatar_url: &str) -> Result<User, DbError> {
@@ -143,6 +149,7 @@ mod register_success_cases {
             email: "new@example.com".to_string(),
             password: "password123".to_string(),
             avatar_url: None,
+            biography: None,
         };
 
         let result = auth_service.register(request);
@@ -166,6 +173,7 @@ mod register_success_cases {
             email: "avatar@example.com".to_string(),
             password: "password123".to_string(),
             avatar_url: Some("https://example.com/avatar.png".to_string()),
+            biography: None,
         };
 
         let result = auth_service.register(request);
@@ -193,6 +201,8 @@ mod register_error_cases {
             password: "hashed_password".to_string(),
             created_at: Utc::now(),
             avatar_url: None,
+            biography: None,
+            link_id: None,
         };
         repo.add_user(existing_user);
 
@@ -203,6 +213,7 @@ mod register_error_cases {
             email: "second@example.com".to_string(),
             password: "password123".to_string(),
             avatar_url: None,
+            biography: None,
         };
 
         let result = auth_service.register(request);
@@ -223,6 +234,7 @@ mod register_error_cases {
             email: "test@example.com".to_string(),
             password: "password123".to_string(),
             avatar_url: None,
+            biography: None,
         };
 
         let result = auth_service.register(request);
@@ -251,6 +263,8 @@ mod login_success_cases {
             password: hashed_password,
             created_at: Utc::now(),
             avatar_url: None,
+            biography: None,
+            link_id: None,
         };
         repo.add_user(user.clone());
 
@@ -309,6 +323,8 @@ mod login_error_cases {
             password: hashed_password,
             created_at: Utc::now(),
             avatar_url: None,
+            biography: None,
+            link_id: None,
         };
         repo.add_user(user);
 
@@ -358,6 +374,8 @@ mod login_error_cases {
             password: hashed_password,
             created_at: Utc::now(),
             avatar_url: None,
+            biography: None,
+            link_id: None,
         };
         repo.add_user(user);
 
@@ -392,6 +410,7 @@ mod edge_cases {
             email: "test@example.com".to_string(),
             password: "password123".to_string(),
             avatar_url: None,
+            biography: None,
         };
 
         let result = auth_service.register(request);
@@ -411,6 +430,7 @@ mod edge_cases {
             email: "test+special@example.co.uk".to_string(),
             password: "password123".to_string(),
             avatar_url: None,
+            biography: None,
         };
 
         let result = auth_service.register(request);
@@ -433,6 +453,8 @@ mod edge_cases {
             password: hashed_password,
             created_at: Utc::now(),
             avatar_url: None,
+            biography: None,
+            link_id: None,
         };
         repo.add_user(user);
 

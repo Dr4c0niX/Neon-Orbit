@@ -90,6 +90,20 @@ impl ServerRepository for MockServerRepository {
         }
         Ok(self.servers.remove(&server_id).is_some())
     }
+
+    fn update_owner(&mut self, server_id: Uuid, new_owner_id: Uuid) -> Result<Server, DbError> {
+    if self.should_fail {
+        return Err(DbError::ConnectionError("Simulated DB error".to_string()));
+    }
+
+    let server = self.servers
+        .get_mut(&server_id)
+        .ok_or(DbError::NotFound)?;
+
+    server.owner_id = new_owner_id;
+
+    Ok(server.clone())
+}
 }
 
 
