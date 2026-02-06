@@ -17,7 +17,7 @@ impl<'a> DieselLinkRepository<'a> {
 }
 
 impl<'a> LinkRepository for DieselLinkRepository<'a> {
-    // INSERT INTO links (server_id, creation_date, duration) VALUES ($1, $2, $3)
+    // INSERT INTO links (server_id, code) VALUES ($1, $2)
     fn create(&mut self, new_link: NewLink) -> Result<Link, DbError> {
         diesel::insert_into(links::table)
             .values(&new_link)
@@ -32,12 +32,20 @@ impl<'a> LinkRepository for DieselLinkRepository<'a> {
 
     // SELECT * FROM links WHERE id = $1 LIMIT 1
     fn find_by_id(&mut self, link_id: Uuid) -> Result<Option<Link>, DbError> {
-        let result = links::table
+        links::table
             .filter(links::id.eq(link_id))
             .first::<Link>(self.conn)
             .optional()
-            .map_err(|e| DbError::ConnectionError(e.to_string()))?;
-        Ok(result)
+            .map_err(|e| DbError::ConnectionError(e.to_string()))
+    }
+
+    // SELECT * FROM links WHERE code = $1 LIMIT 1
+    fn find_by_code(&mut self, code: &str) -> Result<Option<Link>, DbError> {
+        links::table
+            .filter(links::code.eq(code))
+            .first::<Link>(self.conn)
+            .optional()
+            .map_err(|e| DbError::ConnectionError(e.to_string()))
     }
 
     // SELECT * FROM links WHERE server_id = $1
@@ -48,13 +56,16 @@ impl<'a> LinkRepository for DieselLinkRepository<'a> {
             .map_err(|e| DbError::ConnectionError(e.to_string()))
     }
 
-    // UPDATE links SET duration = $1 WHERE id = $2
+    // UPDATE links SET code = $1 WHERE id = $2
     fn update(&mut self, link_id: Uuid, changes: UpdateLink) -> Result<Link, DbError> {
         diesel::update(links::table.filter(links::id.eq(link_id)))
             .set(&changes)
             .get_result::<Link>(self.conn)
             .map_err(|e| match e {
                 diesel::result::Error::NotFound => DbError::NotFound,
+                diesel::result::Error::DatabaseError(
+                    diesel::result::DatabaseErrorKind::UniqueViolation, _
+                ) => DbError::AlreadyExists,
                 _ => DbError::ConnectionError(e.to_string()),
             })
     }

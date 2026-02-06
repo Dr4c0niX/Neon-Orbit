@@ -45,8 +45,7 @@ CREATE TABLE members (
 CREATE TABLE links (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     server_id UUID NOT NULL,
-    creation_date TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    duration INTEGER NOT NULL,
+    code VARCHAR(16) NOT NULL UNIQUE,
 
     CONSTRAINT fk_link_server FOREIGN KEY (server_id) REFERENCES servers(id) ON DELETE CASCADE
 );

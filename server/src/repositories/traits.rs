@@ -84,6 +84,7 @@ pub trait MemberRepository {
 pub trait LinkRepository {
     fn create(&mut self, new_link: NewLink) -> Result<Link, DbError>;
     fn find_by_id(&mut self, link_id: Uuid) -> Result<Option<Link>, DbError>;
+    fn find_by_code(&mut self, code: &str) -> Result<Option<Link>, DbError>;
     fn find_by_server(&mut self, server_id: Uuid) -> Result<Vec<Link>, DbError>;
     fn update(&mut self, link_id: Uuid, changes: UpdateLink) -> Result<Link, DbError>;
     fn delete(&mut self, link_id: Uuid) -> Result<bool, DbError>;

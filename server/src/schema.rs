@@ -13,8 +13,8 @@ diesel::table! {
     links (id) {
         id -> Uuid,
         server_id -> Uuid,
-        creation_date -> Timestamptz,
-        duration -> Int4,
+        #[max_length = 16]
+        code -> Varchar,
     }
 }
 

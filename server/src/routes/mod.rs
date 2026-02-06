@@ -69,6 +69,7 @@ pub fn create_router(ws_state: SharedState, app_state: AppState) -> Router {
         .route("/links/:id", get(link_route::get_link_handler))
         .route("/links/:id", patch(link_route::update_link_handler))
         .route("/links/:id", delete(link_route::delete_link_handler))
+        .route("/links/join", post(link_route::join_with_code_handler)) 
         .with_state(app_state.clone());
 
     // 8. Fusion finale
