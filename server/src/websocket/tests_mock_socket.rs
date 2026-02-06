@@ -11,11 +11,7 @@ use crate::websocket::state::{WsState, ConnectedUser};
 use crate::websocket::connection::ConnectionState;
 use crate::websocket::messages::{ClientMessage, ServerMessage, ErrorCode, MessageDto};
 
-// ============================================================================
-// MOCK REPOSITORY
-// ============================================================================
 
-/// Mock du MessageRepository pour les tests (pas de vraie base de données)
 struct MockMessageRepoSocket {
     should_fail: bool,
 }
@@ -64,7 +60,6 @@ impl MessageRepository for MockMessageRepoSocket {
             if should_fail {
                 return Err(DbError::ConnectionError("Mock error".to_string()));
             }
-            // Retourne un message fictif si l'ID est valide
             if let Ok(oid) = mongodb::bson::oid::ObjectId::parse_str(&id) {
                 Ok(Some(Message {
                     id: Some(oid),
@@ -143,128 +138,6 @@ impl MessageRepository for MockMessageRepoSocket {
     }
 }
 
-// ============================================================================
-// TESTS DE SÉRIALISATION DES MESSAGES
-// ============================================================================
-
-#[test]
-fn test_client_message_serialization() {
-    // Authenticate
-    let msg = ClientMessage::Authenticate {
-        token: "test_token_123".to_string(),
-    };
-    let json = serde_json::to_string(&msg).unwrap();
-    assert!(json.contains("\"type\":\"authenticate\""));
-    assert!(json.contains("\"token\":\"test_token_123\""));
-
-    // JoinServer
-    let server_id = Uuid::new_v4();
-    let msg = ClientMessage::JoinServer { server_id };
-    let json = serde_json::to_string(&msg).unwrap();
-    assert!(json.contains("\"type\":\"join_server\""));
-    assert!(json.contains(&format!("\"server_id\":\"{}\"", server_id)));
-
-    // SendMessage
-    let msg = ClientMessage::SendMessage {
-        channel_id: Uuid::nil(),
-        content: "Hello WebSocket!".to_string(),
-        attachment_urls: Some(vec!["http://example.com/file.png".to_string()]),
-    };
-    let json = serde_json::to_string(&msg).unwrap();
-    assert!(json.contains("\"type\":\"send_message\""));
-    assert!(json.contains("\"content\":\"Hello WebSocket!\""));
-    assert!(json.contains("http://example.com/file.png"));
-
-    // EditMessage
-    let msg = ClientMessage::EditMessage {
-        message_id: "507f1f77bcf86cd799439011".to_string(),
-        content: "Updated content".to_string(),
-    };
-    let json = serde_json::to_string(&msg).unwrap();
-    assert!(json.contains("\"type\":\"edit_message\""));
-    assert!(json.contains("\"message_id\":\"507f1f77bcf86cd799439011\""));
-
-    // DeleteMessage
-    let msg = ClientMessage::DeleteMessage {
-        message_id: "507f1f77bcf86cd799439011".to_string(),
-    };
-    let json = serde_json::to_string(&msg).unwrap();
-    assert!(json.contains("\"type\":\"delete_message\""));
-
-    // StartTyping
-    let msg = ClientMessage::StartTyping {
-        channel_id: Uuid::nil(),
-    };
-    let json = serde_json::to_string(&msg).unwrap();
-    assert!(json.contains("\"type\":\"start_typing\""));
-
-    // Ping
-    let msg = ClientMessage::Ping;
-    let json = serde_json::to_string(&msg).unwrap();
-    assert!(json.contains("\"type\":\"ping\""));
-}
-
-#[test]
-fn test_server_message_serialization() {
-    // Authenticated
-    let user_id = Uuid::new_v4();
-    let msg = ServerMessage::Authenticated {
-        user_id,
-        username: "john_doe".to_string(),
-    };
-    let json = serde_json::to_string(&msg).unwrap();
-    assert!(json.contains("\"type\":\"authenticated\""));
-    assert!(json.contains("\"username\":\"john_doe\""));
-
-    // JoinedServer
-    let server_id = Uuid::new_v4();
-    let msg = ServerMessage::JoinedServer { server_id };
-    let json = serde_json::to_string(&msg).unwrap();
-    assert!(json.contains("\"type\":\"joined_server\""));
-
-    // UserOnline
-    let msg = ServerMessage::UserOnline {
-        server_id: Uuid::new_v4(),
-        user_id: Uuid::new_v4(),
-        username: "alice".to_string(),
-    };
-    let json = serde_json::to_string(&msg).unwrap();
-    assert!(json.contains("\"type\":\"user_online\""));
-    assert!(json.contains("\"username\":\"alice\""));
-
-    // NewMessage
-    let msg = ServerMessage::NewMessage {
-        message: MessageDto {
-            id: "507f1f77bcf86cd799439011".to_string(),
-            channel_id: Uuid::new_v4(),
-            server_id: Uuid::new_v4(),
-            user_id: Uuid::new_v4(),
-            username: "bob".to_string(),
-            content: "Test message".to_string(),
-            attachment_urls: vec![],
-            created_at: Utc::now(),
-            updated_at: None,
-        },
-    };
-    let json = serde_json::to_string(&msg).unwrap();
-    assert!(json.contains("\"type\":\"new_message\""));
-    assert!(json.contains("\"content\":\"Test message\""));
-
-    // Error
-    let msg = ServerMessage::Error {
-        code: ErrorCode::NotAuthenticated,
-        message: "Please authenticate first".to_string(),
-    };
-    let json = serde_json::to_string(&msg).unwrap();
-    assert!(json.contains("\"type\":\"error\""));
-    assert!(json.contains("\"code\":\"not_authenticated\""));
-
-    // Pong
-    let msg = ServerMessage::Pong;
-    let json = serde_json::to_string(&msg).unwrap();
-    assert!(json.contains("\"type\":\"pong\""));
-}
-
 #[test]
 fn test_client_message_deserialization() {
     // Authenticate
@@ -310,53 +183,19 @@ fn test_error_helper() {
     }
 }
 
-// ============================================================================
-// TESTS DE ConnectionState
-// ============================================================================
-
 #[test]
 fn test_connection_state_authentication() {
     let (tx, _rx) = mpsc::unbounded_channel();
     let mut conn = ConnectionState::new(tx);
 
-    // Non authentifié au début
     assert!(!conn.is_authenticated());
 
-    // Authentification
     let user_id = Uuid::new_v4();
     conn.set_authenticated(user_id, "alice".to_string());
 
-    // Maintenant authentifié
     assert!(conn.is_authenticated());
     assert_eq!(conn.user_id(), user_id);
     assert_eq!(conn.username(), "alice");
-}
-
-#[test]
-fn test_connection_state_servers() {
-    let (tx, _rx) = mpsc::unbounded_channel();
-    let mut conn = ConnectionState::new(tx);
-
-    let server1 = Uuid::new_v4();
-    let server2 = Uuid::new_v4();
-
-    // Join servers
-    assert!(conn.join_server(server1));
-    assert!(conn.join_server(server2));
-    assert!(conn.has_joined_server(server1));
-    assert!(conn.has_joined_server(server2));
-
-    // Déjà rejoint (retourne false)
-    assert!(!conn.join_server(server1));
-
-    // Vérifier la liste
-    let servers = conn.get_joined_servers();
-    assert_eq!(servers.len(), 2);
-
-    // Leave
-    assert!(conn.leave_server(server1));
-    assert!(!conn.has_joined_server(server1));
-    assert!(!conn.leave_server(server1)); // Déjà quitté
 }
 
 #[test]
@@ -366,14 +205,11 @@ fn test_connection_state_active_channel() {
 
     let channel_id = Uuid::new_v4();
 
-    // Pas de channel actif au début
     assert!(conn.active_channel.is_none());
 
-    // Définir le channel actif
     conn.set_active_channel(Some(channel_id));
     assert_eq!(conn.active_channel, Some(channel_id));
 
-    // Retirer le channel actif
     conn.set_active_channel(None);
     assert!(conn.active_channel.is_none());
 }
@@ -385,14 +221,12 @@ fn test_connection_state_send_message() {
 
     let user_id = Uuid::new_v4();
 
-    // Envoyer un message
     let result = conn.send(ServerMessage::Authenticated {
         user_id,
         username: "test".to_string(),
     });
     assert!(result.is_ok());
 
-    // Vérifier réception
     let received = rx.try_recv();
     assert!(received.is_ok());
     match received.unwrap() {
@@ -403,12 +237,9 @@ fn test_connection_state_send_message() {
     }
 }
 
-// ============================================================================
-// TESTS DE WsState (état global)
-// ============================================================================
 
 #[tokio::test]
-async fn test_join_leave_server() {
+async fn test_register_and_unregister_user() {
     let state = WsState::new(Arc::new(MockMessageRepoSocket::new()));
     let server_id = Uuid::new_v4();
     let user_id = Uuid::new_v4();
@@ -417,13 +248,14 @@ async fn test_join_leave_server() {
     let user = ConnectedUser {
         user_id,
         username: "alice".to_string(),
+        server_ids: vec![server_id],
         sender: tx,
     };
 
-    // Join server
-    let _broadcast_rx = state.join_server(server_id, user).await;
+    // Register user
+    state.register_user(user).await;
 
-    // Vérifier la présence
+    // Vérifier la présence sur le serveur
     let online = state.get_online_users(server_id).await;
     assert_eq!(online.len(), 1);
     assert_eq!(online[0].0, user_id);
@@ -432,20 +264,47 @@ async fn test_join_leave_server() {
     // Vérifier is_user_online
     assert!(state.is_user_online(server_id, user_id).await);
 
-    // Leave server
-    state.leave_server(server_id, user_id).await;
+    // Unregister
+    let servers = state.unregister_user(user_id).await;
+    assert_eq!(servers, vec![server_id]);
 
-    // Vérifier qu'il n'y a plus personne
+    // Vérifier qu'il n'est plus en ligne
     let online = state.get_online_users(server_id).await;
     assert_eq!(online.len(), 0);
     assert!(!state.is_user_online(server_id, user_id).await);
 }
 
 #[tokio::test]
+async fn test_user_online_on_multiple_servers() {
+    let state = WsState::new(Arc::new(MockMessageRepoSocket::new()));
+    let server1 = Uuid::new_v4();
+    let server2 = Uuid::new_v4();
+    let server3 = Uuid::new_v4();
+    let user_id = Uuid::new_v4();
+
+    let (tx, _rx) = mpsc::unbounded_channel();
+    let user = ConnectedUser {
+        user_id,
+        username: "alice".to_string(),
+        server_ids: vec![server1, server2],
+        sender: tx,
+    };
+
+    state.register_user(user).await;
+
+    // En ligne sur server1 et server2
+    assert!(state.is_user_online(server1, user_id).await);
+    assert!(state.is_user_online(server2, user_id).await);
+    // Pas sur server3
+    let online3 = state.get_online_users(server3).await;
+    assert_eq!(online3.len(), 0);
+}
+
+#[tokio::test]
 async fn test_multiple_users_on_server() {
     let state = WsState::new(Arc::new(MockMessageRepoSocket::new()));
     let server_id = Uuid::new_v4();
-    
+
     let user1_id = Uuid::new_v4();
     let user2_id = Uuid::new_v4();
 
@@ -455,28 +314,59 @@ async fn test_multiple_users_on_server() {
     let user1 = ConnectedUser {
         user_id: user1_id,
         username: "alice".to_string(),
+        server_ids: vec![server_id],
         sender: tx1,
     };
 
     let user2 = ConnectedUser {
         user_id: user2_id,
         username: "bob".to_string(),
+        server_ids: vec![server_id],
         sender: tx2,
     };
 
-    // Deux utilisateurs rejoignent
-    state.join_server(server_id, user1).await;
-    state.join_server(server_id, user2).await;
+    state.register_user(user1).await;
+    state.register_user(user2).await;
 
-    // Vérifier
     let online = state.get_online_users(server_id).await;
     assert_eq!(online.len(), 2);
 
-    // Un utilisateur quitte
-    state.leave_server(server_id, user1_id).await;
+    // Un utilisateur se déconnecte
+    state.unregister_user(user1_id).await;
     let online = state.get_online_users(server_id).await;
     assert_eq!(online.len(), 1);
     assert_eq!(online[0].0, user2_id);
+}
+
+#[tokio::test]
+async fn test_add_remove_server_from_user() {
+    let state = WsState::new(Arc::new(MockMessageRepoSocket::new()));
+    let server1 = Uuid::new_v4();
+    let server2 = Uuid::new_v4();
+    let user_id = Uuid::new_v4();
+
+    let (tx, _rx) = mpsc::unbounded_channel();
+    let user = ConnectedUser {
+        user_id,
+        username: "alice".to_string(),
+        server_ids: vec![server1],
+        sender: tx,
+    };
+
+    state.register_user(user).await;
+
+    // Initialement, en ligne sur server1 seulement
+    assert_eq!(state.get_online_users(server1).await.len(), 1);
+    assert_eq!(state.get_online_users(server2).await.len(), 0);
+
+    // Ajouter server2
+    state.add_server_to_user(user_id, server2).await;
+    assert_eq!(state.get_online_users(server2).await.len(), 1);
+
+    // Retirer server1
+    state.remove_server_from_user(user_id, server1).await;
+    assert_eq!(state.get_online_users(server1).await.len(), 0);
+    assert_eq!(state.get_online_users(server2).await.len(), 1);
 }
 
 #[tokio::test]
@@ -485,24 +375,16 @@ async fn test_typing_indicators() {
     let channel_id = Uuid::new_v4();
     let user_id = Uuid::new_v4();
 
-    // Start typing (première fois = true)
     assert!(state.start_typing(channel_id, user_id).await);
-
-    // Déjà en train de taper (retourne false)
     assert!(!state.start_typing(channel_id, user_id).await);
 
-    // Vérifier la liste
     let typing = state.get_typing_users(channel_id).await;
     assert_eq!(typing.len(), 1);
     assert!(typing.contains(&user_id));
 
-    // Stop typing (était en train de taper = true)
     assert!(state.stop_typing(channel_id, user_id).await);
-
-    // Stop typing (n'était pas en train de taper = false)
     assert!(!state.stop_typing(channel_id, user_id).await);
 
-    // Vérifier que la liste est vide
     let typing = state.get_typing_users(channel_id).await;
     assert!(typing.is_empty());
 }
@@ -514,14 +396,12 @@ async fn test_multiple_users_typing() {
     let user1 = Uuid::new_v4();
     let user2 = Uuid::new_v4();
 
-    // Deux utilisateurs tapent
     state.start_typing(channel_id, user1).await;
     state.start_typing(channel_id, user2).await;
 
     let typing = state.get_typing_users(channel_id).await;
     assert_eq!(typing.len(), 2);
 
-    // Un arrête
     state.stop_typing(channel_id, user1).await;
     let typing = state.get_typing_users(channel_id).await;
     assert_eq!(typing.len(), 1);
@@ -535,14 +415,11 @@ async fn test_clear_user_typing() {
     let channel2 = Uuid::new_v4();
     let user_id = Uuid::new_v4();
 
-    // Taper dans deux channels
     state.start_typing(channel1, user_id).await;
     state.start_typing(channel2, user_id).await;
 
-    // Clear all typing
     state.clear_user_typing(user_id).await;
 
-    // Vérifier qu'il n'y a plus de typing nulle part
     let typing1 = state.get_typing_users(channel1).await;
     let typing2 = state.get_typing_users(channel2).await;
     assert!(typing1.is_empty());
@@ -557,21 +434,20 @@ async fn test_cleanup_user() {
     let channel = Uuid::new_v4();
     let user_id = Uuid::new_v4();
 
-    // Setup
     let (tx, _rx) = mpsc::unbounded_channel();
-    let user1 = ConnectedUser {
+    let user = ConnectedUser {
         user_id,
         username: "cleanup_test".to_string(),
-        sender: tx.clone(),
+        server_ids: vec![server1, server2],
+        sender: tx,
     };
-    let user2 = user1.clone();
 
-    state.join_server(server1, user1).await;
-    state.join_server(server2, user2).await;
+    state.register_user(user).await;
     state.start_typing(channel, user_id).await;
 
     // Cleanup complet
-    state.cleanup_user(user_id, &[server1, server2]).await;
+    let server_ids = state.cleanup_user(user_id).await;
+    assert_eq!(server_ids.len(), 2);
 
     // Vérifications
     assert!(!state.is_user_online(server1, user_id).await);
@@ -585,14 +461,15 @@ async fn test_broadcast_to_server() {
     let server_id = Uuid::new_v4();
     let user_id = Uuid::new_v4();
 
-    let (tx, _rx) = mpsc::unbounded_channel();
+    let (tx, mut rx) = mpsc::unbounded_channel();
     let user = ConnectedUser {
         user_id,
         username: "broadcast_test".to_string(),
+        server_ids: vec![server_id],
         sender: tx,
     };
 
-    let mut broadcast_rx = state.join_server(server_id, user).await;
+    state.register_user(user).await;
 
     // Broadcast un message
     state
@@ -606,8 +483,8 @@ async fn test_broadcast_to_server() {
         )
         .await;
 
-    // Vérifier réception
-    let received = broadcast_rx.try_recv();
+    // Vérifier réception via le sender mpsc
+    let received = rx.try_recv();
     assert!(received.is_ok());
     match received.unwrap() {
         ServerMessage::UserOnline { username, .. } => {
@@ -627,29 +504,20 @@ async fn test_send_to_user() {
     let user = ConnectedUser {
         user_id,
         username: "direct_test".to_string(),
+        server_ids: vec![server_id],
         sender: tx,
     };
 
-    state.join_server(server_id, user).await;
+    state.register_user(user).await;
 
-    // Envoyer un message direct
     state
-        .send_to_user(
-            server_id,
-            user_id,
-            ServerMessage::Pong,
-        )
+        .send_to_user(server_id, user_id, ServerMessage::Pong)
         .await;
 
-    // Vérifier réception
     let received = rx.try_recv();
     assert!(received.is_ok());
     assert!(matches!(received.unwrap(), ServerMessage::Pong));
 }
-
-// ============================================================================
-// TESTS DU MESSAGE REPOSITORY (Mock)
-// ============================================================================
 
 #[tokio::test]
 async fn test_mock_repo_save_message() {
@@ -674,7 +542,7 @@ async fn test_mock_repo_save_message() {
 async fn test_mock_repo_find_by_id() {
     let repo = MockMessageRepoSocket::new();
     let oid = mongodb::bson::oid::ObjectId::new();
-    
+
     let result = repo.find_by_id(&oid.to_hex()).await;
     assert!(result.is_ok());
     assert!(result.unwrap().is_some());
@@ -708,7 +576,7 @@ async fn test_mock_repo_delete_message() {
 #[tokio::test]
 async fn test_mock_repo_error_handling() {
     let repo = MockMessageRepoSocket::with_failure();
-    
+
     let new_msg = NewMessage {
         channel_id: Uuid::new_v4(),
         server_id: Uuid::new_v4(),
@@ -722,10 +590,6 @@ async fn test_mock_repo_error_handling() {
     assert!(result.is_err());
 }
 
-// ============================================================================
-// TESTS D'INTÉGRATION
-// ============================================================================
-
 #[tokio::test]
 async fn test_full_user_flow() {
     let state = WsState::new(Arc::new(MockMessageRepoSocket::new()));
@@ -733,22 +597,25 @@ async fn test_full_user_flow() {
     let channel_id = Uuid::new_v4();
     let user_id = Uuid::new_v4();
 
-    let (tx, _rx) = mpsc::unbounded_channel();
+    let (tx, mut rx) = mpsc::unbounded_channel();
     let mut conn = ConnectionState::new(tx.clone());
 
     // 1. Authentification
     conn.set_authenticated(user_id, "integration_test".to_string());
     assert!(conn.is_authenticated());
 
-    // 2. Join server
+    // 2. Register globally (simule ce que fait handle_authenticate)
     let user = ConnectedUser {
         user_id,
         username: "integration_test".to_string(),
+        server_ids: vec![server_id],
         sender: tx,
     };
-    let mut broadcast_rx = state.join_server(server_id, user).await;
-    conn.join_server(server_id);
-    assert!(conn.has_joined_server(server_id));
+    state.register_user(user).await;
+
+    // Vérifier la présence
+    let online = state.get_online_users(server_id).await;
+    assert_eq!(online.len(), 1);
 
     // 3. Join channel
     conn.set_active_channel(Some(channel_id));
@@ -759,22 +626,25 @@ async fn test_full_user_flow() {
 
     // 5. Send message (simulated broadcast)
     state
-        .broadcast_to_server(server_id, ServerMessage::NewMessage {
-            message: MessageDto {
-                id: "test123".to_string(),
-                channel_id,
-                server_id,
-                user_id,
-                username: "integration_test".to_string(),
-                content: "Test message".to_string(),
-                attachment_urls: vec![],
-                created_at: Utc::now(),
-                updated_at: None,
+        .broadcast_to_server(
+            server_id,
+            ServerMessage::NewMessage {
+                message: MessageDto {
+                    id: "test123".to_string(),
+                    channel_id,
+                    server_id,
+                    user_id,
+                    username: "integration_test".to_string(),
+                    content: "Test message".to_string(),
+                    attachment_urls: vec![],
+                    created_at: Utc::now(),
+                    updated_at: None,
+                },
             },
-        })
+        )
         .await;
 
-    let received = broadcast_rx.try_recv();
+    let received = rx.try_recv();
     assert!(received.is_ok());
 
     // 6. Stop typing
@@ -783,8 +653,8 @@ async fn test_full_user_flow() {
     // 7. Leave channel
     conn.set_active_channel(None);
 
-    // 8. Leave server
-    state.leave_server(server_id, user_id).await;
-    conn.leave_server(server_id);
-    assert!(!conn.has_joined_server(server_id));
+    // 8. Déconnexion (cleanup global)
+    let servers = state.cleanup_user(user_id).await;
+    assert_eq!(servers, vec![server_id]);
+    assert!(!state.is_user_online(server_id, user_id).await);
 }

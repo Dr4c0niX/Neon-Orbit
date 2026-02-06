@@ -1,4 +1,3 @@
-use std::collections::HashSet;
 use tokio::sync::mpsc;
 use uuid::Uuid;
 
@@ -8,7 +7,6 @@ use crate::websocket::messages::ServerMessage;
 pub struct ConnectionState {
     pub user_id: Option<Uuid>,
     pub username: Option<String>,
-    pub joined_servers: HashSet<Uuid>,
     pub active_channel: Option<Uuid>,
     pub self_sender: mpsc::UnboundedSender<ServerMessage>,
 }
@@ -19,7 +17,6 @@ impl ConnectionState {
         Self {
             user_id: None,
             username: None,
-            joined_servers: HashSet::new(),
             active_channel: None,
             self_sender,
         }
@@ -46,29 +43,9 @@ impl ConnectionState {
         self.username.as_ref().expect("User not authenticated")
     }
 
-    /// Ajoute un serveur à la liste des serveurs rejoints
-    pub fn join_server(&mut self, server_id: Uuid) -> bool {
-        self.joined_servers.insert(server_id)
-    }
-
-    /// Retire un serveur de la liste
-    pub fn leave_server(&mut self, server_id: Uuid) -> bool {
-        self.joined_servers.remove(&server_id)
-    }
-
-    /// Vérifie si l'utilisateur a rejoint un serveur via cette connexion
-    pub fn has_joined_server(&self, server_id: Uuid) -> bool {
-        self.joined_servers.contains(&server_id)
-    }
-
     /// Définit le channel actif (pour le typing)
     pub fn set_active_channel(&mut self, channel_id: Option<Uuid>) {
         self.active_channel = channel_id;
-    }
-
-    /// Retourne la liste des serveurs rejoints
-    pub fn get_joined_servers(&self) -> Vec<Uuid> {
-        self.joined_servers.iter().copied().collect()
     }
 
     /// Envoie un message directement à cette connexion

@@ -16,6 +16,23 @@ Le serveur WebSocket permet aux clients de :
 
 ---
 
+## Connexion globale
+
+### Principe
+
+La connexion WebSocket est **globale** : l'utilisateur se connecte une seule fois au service, s'authentifie, et est automatiquement marqué comme en ligne sur **tous les serveurs dont il est membre**. Il n'a pas besoin d'envoyer un message par serveur pour y être connecté.
+
+Lors de l'authentification, le backend :
+1. Vérifie le token JWT
+2. Récupère la liste des serveurs de l'utilisateur depuis PostgreSQL
+3. Enregistre l'utilisateur comme connecté globalement
+4. Notifie les autres membres de chaque serveur via `user_online`
+5. Envoie une `presence_list` par serveur à ce client
+
+Si l'utilisateur rejoint ou quitte un serveur via les endpoints HTTP pendant qu'il est connecté, la présence est mise à jour dynamiquement.
+
+---
+
 ## Authentification
 
 ### Processus d'authentification
@@ -31,32 +48,50 @@ Après l'établissement de la connexion WebSocket, le client doit obligatoiremen
 
 **Serveur → Client**
 - `authenticated` : Confirmation d'authentification réussie (retourne `user_id` et `username`)
+- `presence_list` : Envoyé automatiquement pour chaque serveur de l'utilisateur (contient `server_id` et la liste des utilisateurs en ligne)
 - `auth_error` : Échec d'authentification avec raison
+
+### Exemple
+
+```json
+// Client → Serveur
+{ "type": "authenticate", "token": "eyJhbGciOiJIUzI1NiIs..." }
+
+// Serveur → Client (succès)
+{ "type": "presence_list", "server_id": "...", "users": [{"user_id": "...", "username": "Bob"}] }
+{ "type": "presence_list", "server_id": "...", "users": [...] }
+{ "type": "authenticated", "user_id": "...", "username": "Alice" }
+
+// Serveur → Autres membres de chaque serveur
+{ "type": "user_online", "server_id": "...", "user_id": "...", "username": "Alice" }
+```
 
 ---
 
-## Gestion des serveurs
+## Présence des utilisateurs
 
 ### Principe
 
-Pour recevoir les messages d'un serveur, l'utilisateur doit explicitement le "rejoindre" via un message `join_server`. Le serveur vérifie que l'utilisateur est bien membre avant d'autoriser la connexion.
+La présence est dérivée de la connexion globale. Un utilisateur apparaît comme "en ligne" sur un serveur si :
+1. Il est connecté au WebSocket (authentifié)
+2. Il est membre de ce serveur
+
+Quand un utilisateur se **connecte** (authenticate), tous les serveurs dont il est membre reçoivent un broadcast `user_online`.
+
+Quand un utilisateur se **déconnecte** (fermeture socket), tous ses serveurs reçoivent un broadcast `user_offline`.
 
 ### Messages disponibles
 
-**Client → Serveur**
-- `join_server` : Rejoindre un serveur (nécessite `server_id`)
-- `leave_server` : Quitter un serveur (nécessite `server_id`)
-
 **Serveur → Client**
-- `joined_server` : Confirmation de rejoindre un serveur
-- `presence_list` : Liste des utilisateurs actuellement en ligne sur le serveur
-- `left_server` : Confirmation de quitter un serveur
-- `user_online` : Broadcast indiquant qu'un utilisateur s'est connecté (envoyé à tous les membres)
-- `user_offline` : Broadcast indiquant qu'un utilisateur s'est déconnecté (envoyé à tous les membres)
+- `presence_list` : Liste des utilisateurs en ligne sur un serveur (envoyé à l'authentification)
+- `user_online` : Broadcast quand un utilisateur se connecte
+- `user_offline` : Broadcast quand un utilisateur se déconnecte
 
-### Vérifications effectuées
+### Mise à jour dynamique
 
-Le serveur vérifie systématiquement via PostgreSQL que l'utilisateur est bien membre du serveur avant d'autoriser le `join_server`. En cas d'échec, une erreur `not_member` est retournée.
+Si l'utilisateur rejoint un nouveau serveur via HTTP (`POST /servers/:id/join`) pendant qu'il est connecté au WebSocket, le backend met à jour sa liste de serveurs. Il apparaîtra alors comme en ligne sur ce nouveau serveur.
+
+De même, s'il quitte un serveur via HTTP, il disparaît de la présence de ce serveur.
 
 ---
 
@@ -101,7 +136,7 @@ Tous les messages broadcastés contiennent les champs suivants :
 - `server_id` : UUID du serveur (dénormalisé)
 - `user_id` : UUID de l'auteur
 - `username` : Nom de l'auteur (dénormalisé)
-- `content` : Contenu du message (accèpte les emojis et le unicode)
+- `content` : Contenu du message (accepte les emojis et le unicode)
 - `attachment_urls` : Liste des URLs de fichiers (peut être vide)
 - `created_at` : Date de création (ISO 8601)
 - `updated_at` : Date de modification (ISO 8601, null si jamais modifié)
@@ -132,7 +167,7 @@ Le système de typing permet d'afficher en temps réel quand un utilisateur est 
 
 ### Principe
 
-Le système de `join_channel` / `leave_channel` permet de signaler au serveur quel channel est actuellement actif pour l'utilisateur. Contrairement à `join_server`, rejoindre un channel n'est **pas obligatoire** pour recevoir les messages. C'est uniquement un indicateur de contexte utilisé notamment pour la gestion du typing.
+Le système de `join_channel` / `leave_channel` permet de signaler au serveur quel channel est actuellement actif pour l'utilisateur. Rejoindre un channel n'est **pas obligatoire** pour recevoir les messages. C'est uniquement un indicateur de contexte utilisé notamment pour la gestion du typing.
 
 ### Messages disponibles
 
@@ -180,16 +215,17 @@ Le client peut envoyer un message `ping` pour maintenir la connexion active. Le 
 Client WebSocket
     ↓
 [Authentification JWT via JwtService]
+    ↓ Récupère les serveurs de l'utilisateur (PostgreSQL)
+    ↓ Enregistre l'utilisateur globalement
     ↓
 [ConnectionState] ← État local de chaque connexion WebSocket
     ├─ user_id, username
-    ├─ joined_servers (HashSet des serveurs rejoints)
     ├─ active_channel (Option du channel actif)
     └─ self_sender (Canal mpsc pour envoyer des messages à ce client)
     ↓
 [WsState] ← État global partagé entre toutes les connexions (Arc<RwLock>)
-    ├─ servers: HashMap<server_id, ServerPresence>
-    │   └─ ServerPresence { users, broadcast_channel }
+    ├─ connected_users: HashMap<user_id, ConnectedUser>
+    │   └─ ConnectedUser { user_id, username, server_ids, sender }
     ├─ typing: HashMap<channel_id, HashSet<user_id>>
     └─ message_repo: Arc<dyn MessageRepository>
     ↓
@@ -204,57 +240,52 @@ Client WebSocket
 
 Géré en mémoire (RAM) et partagé entre toutes les connexions via `Arc<WsState>`. Contient :
 
-- **Présence par serveur** : Pour chaque `server_id`, maintient un `ServerPresence` qui stocke :
-  - Une `HashMap` des utilisateurs connectés (`user_id → ConnectedUser`)
-  - Un canal `broadcast::Sender` pour diffuser les messages à tous les membres
-  
-- **Indicateurs de frappe** : HashMap associant chaque `channel_id` à un `HashSet` des `user_id` en train de taper
+- **Utilisateurs connectés** : `HashMap<Uuid, ConnectedUser>` — chaque utilisateur connecté est enregistré avec sa liste de serveurs (`server_ids`). La présence par serveur est dérivée en filtrant les utilisateurs connectés qui ont le `server_id` dans leur liste.
+
+- **Indicateurs de frappe** : `HashMap<Uuid, HashSet<Uuid>>` associant chaque `channel_id` à un `HashSet` des `user_id` en train de taper
 
 - **Message Repository** : Référence vers l'implémentation MongoDB pour la persistance des messages
+
+#### ConnectedUser
+
+Structure représentant un utilisateur connecté globalement :
+
+- `user_id: Uuid` : ID de l'utilisateur
+- `username: String` : Nom d'affichage
+- `server_ids: Vec<Uuid>` : Liste des serveurs dont il est membre (chargée depuis PostgreSQL à l'authentification, mise à jour dynamiquement)
+- `sender: mpsc::UnboundedSender<ServerMessage>` : Canal pour envoyer des messages à ce client
 
 #### ConnectionState (État par connexion)
 
 Chaque connexion WebSocket possède son propre état non-partagé :
 
 - `user_id` et `username` : Définis après authentification
-- `joined_servers` : HashSet des serveurs que cette connexion a rejoint
 - `active_channel` : Channel actuellement actif (Option)
-- `self_sender` : Canal mpsc::UnboundedSender pour envoyer des messages uniquement à cette connexion
-
-#### ServerPresence
-
-Structure représentant l'état d'un serveur :
-
-- `users: HashMap<Uuid, ConnectedUser>` : Tous les utilisateurs actuellement connectés
-- `tx: broadcast::Sender<ServerMessage>` : Canal pour broadcaster aux membres
-- Chaque utilisateur possède un `broadcast::Receiver` pour écouter les messages du serveur
+- `self_sender` : Canal `mpsc::UnboundedSender` pour envoyer des messages uniquement à cette connexion
 
 #### Système de broadcast
 
-Le serveur utilise deux types de canaux Tokio :
-
-1. **broadcast** : Pour diffuser un message à tous les membres d'un serveur (1-to-many)
-2. **mpsc::unbounded** : Pour envoyer un message à un client spécifique (1-to-1)
+Le serveur utilise un seul type de canal : **mpsc::unbounded** pour chaque client. Pour broadcaster un message à tous les membres d'un serveur, le système itère sur les `ConnectedUser` et envoie le message à ceux dont `server_ids` contient le `server_id` cible.
 
 ### Nettoyage automatique
 
 À la déconnexion d'un client (fermeture socket, timeout, erreur réseau) :
 
-1. L'utilisateur est retiré de tous les serveurs rejoints (via `cleanup_connection`)
+1. L'utilisateur est retiré de la map globale `connected_users` (via `cleanup_user`)
 2. Tous les indicateurs de frappe de cet utilisateur sont effacés
-3. Un broadcast `user_offline` est envoyé aux membres de chaque serveur concerné
+3. Un broadcast `user_offline` est envoyé aux membres de chaque serveur dont il était membre
 4. La tâche d'envoi (send_task) est arrêtée
 
 ### Vérifications de sécurité
 
 Toutes les opérations critiques effectuent des vérifications via PostgreSQL :
 
-- **join_server** : Vérifie l'appartenance via `MemberRepository::find_by_server_and_user`
+- **authenticate** : Vérifie le token JWT et charge la liste des serveurs de l'utilisateur
 - **send_message** : Vérifie que le channel existe et que l'utilisateur est membre du serveur
 - **edit_message** : Vérifie que l'utilisateur est l'auteur
 - **delete_message** : Vérifie que l'utilisateur est auteur, admin ou owner
 
-Les broadcasts sont **automatiquement isolés** par serveur grâce au système de `ServerPresence`.
+Les broadcasts sont **isolés par serveur** : seuls les utilisateurs connectés dont la liste `server_ids` contient le serveur cible reçoivent le message.
 
 ---
 
@@ -264,23 +295,25 @@ Les broadcasts sont **automatiquement isolés** par serveur grâce au système d
 1. Connexion WebSocket
    Client → ws://localhost:8080/ws
 
-2. Authentification
+2. Authentification (connexion globale automatique)
    Client → Serveur : { "type": "authenticate", "token": "..." }
+   Serveur → Client : { "type": "presence_list", "server_id": "serv1", "users": [...] }
+   Serveur → Client : { "type": "presence_list", "server_id": "serv2", "users": [...] }
    Serveur → Client : { "type": "authenticated", "user_id": "...", "username": "Alice" }
+   Serveur → Autres : { "type": "user_online", "server_id": "serv1", ... } (pour chaque serveur)
 
-3. Rejoindre un serveur
-   Client → Serveur : { "type": "join_server", "server_id": "..." }
-   Serveur → Client : { "type": "joined_server", "server_id": "..." }
-   Serveur → Client : { "type": "presence_list", "users": [...] }
-   Serveur → Autres : { "type": "user_online", "username": "Alice", ... }
+3. Focus sur un channel
+   Client → Serveur : { "type": "join_channel", "channel_id": "..." }
+   Serveur → Client : { "type": "joined_channel", "channel_id": "..." }
 
 4. Envoyer un message
    Client → Serveur : { "type": "send_message", "channel_id": "...", "content": "Salut !" }
-   Serveur → Tous   : { "type": "new_message", "message": {...} }
+   Serveur → Tous les membres du serveur : { "type": "new_message", "message": {...} }
 
 5. Déconnexion
    [Client ferme la connexion]
-   Serveur → Autres : { "type": "user_offline", "user_id": "..." }
+   Serveur → Autres : { "type": "user_offline", "server_id": "serv1", "user_id": "..." }
+   Serveur → Autres : { "type": "user_offline", "server_id": "serv2", "user_id": "..." }
 ```
 
 ---
@@ -290,10 +323,10 @@ Les broadcasts sont **automatiquement isolés** par serveur grâce au système d
 **Code source** : `server/src/websocket/`
 - `messages.rs` : Définitions des types de messages (ClientMessage, ServerMessage, MessageDto)
 - `handler.rs` : Logique de traitement des messages et handlers
-- `state.rs` : Gestion de l'état global (WsState, ServerPresence)
+- `state.rs` : Gestion de l'état global (WsState, ConnectedUser)
 - `connection.rs` : État de chaque connexion (ConnectionState)
 
-**Tests** : `server/src/websocket/tests.rs`
+**Tests** : `server/src/websocket/tests_mock_socket.rs`, `server/src/websocket/tests_mock_general.rs`
 
 **Route HTTP** : `server/src/routes/ws.rs`
 
@@ -304,9 +337,10 @@ Les broadcasts sont **automatiquement isolés** par serveur grâce au système d
 ### Vérifications effectuées
 
 - **Authentification JWT** : Obligatoire pour toutes les actions (sauf authenticate/ping)
-- **Vérification membership** : Impossible de rejoindre un serveur sans être membre (vérification PostgreSQL)
+- **Chargement des serveurs** : La liste des serveurs est récupérée depuis PostgreSQL à l'authentification, garantissant que l'utilisateur ne reçoit que les messages de ses serveurs
 - **Permissions de suppression** : Seuls auteur, admin ou owner peuvent supprimer un message
 - **Permissions de modification** : Seul l'auteur peut modifier son message
-- **Isolation des serveurs** : Les broadcasts sont automatiquement limités aux membres du serveur concerné via le système de ServerPresence
+- **Isolation des serveurs** : Les broadcasts sont filtré par `server_ids` — un utilisateur ne reçoit que les messages des serveurs dont il est membre
+- **Mise à jour dynamique** : Si un utilisateur rejoint/quitte un serveur via HTTP, sa liste est mise à jour en temps réel via `add_server_to_user` / `remove_server_from_user`
 
 ---

@@ -7,25 +7,11 @@ use chrono::{DateTime, Utc};
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum ClientMessage {
-    // Authentification
-
     /// Premier message après connexion WebSocket
     /// Le token JWT est vérifié côté serveur
     Authenticate {
         /// Token JWT obtenu via POST /auth/login
         token: String,
-    },
-
-
-    /// Rejoindre un serveur pour recevoir ses messages
-    /// L'utilisateur doit être membre du serveur (vérifié côté backend)
-    JoinServer {
-        server_id: Uuid,
-    },
-
-    /// Quitter un serveur (arrête de recevoir les messages)
-    LeaveServer {
-        server_id: Uuid,
     },
 
     /// Rejoindre un channel spécifique (focus actif)
@@ -44,7 +30,6 @@ pub enum ClientMessage {
         channel_id: Uuid,
         content: String,
         /// URLs des fichiers déjà uploadés via HTTP (optionnel)
-        /// Les fichiers sont uploadés séparément via POST /upload
         #[serde(default)]
         attachment_urls: Option<Vec<String>>,
     },
@@ -74,19 +59,15 @@ pub enum ClientMessage {
     },
 
     /// Ping pour maintenir la connexion active
-    /// Le serveur répond avec Pong
     Ping,
 }
 
 
 /// Messages envoyés par le serveur au client
-///
-/// Ces messages peuvent être des réponses directes ou des broadcasts
-/// envoyés à tous les utilisateurs concernés.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum ServerMessage {
-    /// Authentification réussie
+    /// Authentification réussie + liste des serveurs rejoints automatiquement
     Authenticated {
         user_id: Uuid,
         username: String,
@@ -95,16 +76,6 @@ pub enum ServerMessage {
     /// Échec d'authentification
     AuthError {
         reason: String,
-    },
-
-    /// Confirmation de rejoindre un serveur
-    JoinedServer {
-        server_id: Uuid,
-    },
-
-    /// Confirmation de quitter un serveur
-    LeftServer {
-        server_id: Uuid,
     },
 
     /// Confirmation de rejoindre un channel
@@ -117,23 +88,21 @@ pub enum ServerMessage {
         channel_id: Uuid,
     },
 
-    /// Un utilisateur s'est connecté à un serveur
-    /// Envoyé à tous les membres du serveur
+    /// Un utilisateur s'est connecté (envoyé à tous les membres des serveurs partagés)
     UserOnline {
         server_id: Uuid,
         user_id: Uuid,
         username: String,
     },
 
-    /// Un utilisateur s'est déconnecté d'un serveur
-    /// Envoyé à tous les membres du serveur
+    /// Un utilisateur s'est déconnecté (envoyé à tous les membres des serveurs partagés)
     UserOffline {
         server_id: Uuid,
         user_id: Uuid,
     },
 
     /// Liste des utilisateurs actuellement en ligne sur un serveur
-    /// Envoyé après JoinServer
+    /// Envoyé après l'authentification, un par serveur
     PresenceList {
         server_id: Uuid,
         users: Vec<OnlineUser>,

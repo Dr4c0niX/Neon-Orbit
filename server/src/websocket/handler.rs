@@ -42,6 +42,7 @@ pub async fn websocket_handler(
 ) -> impl IntoResponse {
     ws.on_upgrade(move |socket| handle_socket(socket, state))
 }
+
 /// Gestion d'une connexion client
 async fn handle_socket(socket: WebSocket, state: WsHandlerState) {
     // Sépare lecture et écriture du socket
@@ -79,13 +80,8 @@ async fn handle_socket(socket: WebSocket, state: WsHandlerState) {
                 // Parser le message JSON
                 match serde_json::from_str::<ClientMessage>(&text) {
                     Ok(client_msg) => {
-                        // Traiter le message et obtenir une éventuelle réponse
-                        if let Some(response) = handle_client_message(
-                            client_msg,
-                            &mut conn_state,
-                            &state,
-                        )
-                        .await
+                        if let Some(response) =
+                            handle_client_message(client_msg, &mut conn_state, &state).await
                         {
                             // Envoyer la réponse
                             let _ = conn_state.send(response);
@@ -101,7 +97,7 @@ async fn handle_socket(socket: WebSocket, state: WsHandlerState) {
                 }
             }
             Ok(Message::Close(_)) => break,
-            Ok(_) => {} // Ignore binary, ping, pong (géré par axum)
+            Ok(_) => {}
             Err(e) => {
                 eprintln!("Erreur WebSocket: {:?}", e);
                 break;
@@ -113,7 +109,6 @@ async fn handle_socket(socket: WebSocket, state: WsHandlerState) {
     cleanup_connection(&conn_state, &ws_state).await;
     send_task.abort();
 }
-
 
 /// Traite un message client et retourne une réponse optionnelle
 async fn handle_client_message(
@@ -134,14 +129,8 @@ async fn handle_client_message(
     }
 
     match msg {
-        ClientMessage::Authenticate { token } => handle_authenticate(conn, &token).await,
-
-        ClientMessage::JoinServer { server_id } => {
-            handle_join_server(conn, state, server_id).await
-        }
-
-        ClientMessage::LeaveServer { server_id } => {
-            handle_leave_server(conn, state, server_id).await
+        ClientMessage::Authenticate { token } => {
+            handle_authenticate(conn, state, &token).await
         }
 
         ClientMessage::JoinChannel { channel_id } => {
@@ -189,44 +178,36 @@ async fn handle_client_message(
     }
 }
 
-
 /// Authentification via JWT
-async fn handle_authenticate(conn: &mut ConnectionState, token: &str) -> Option<ServerMessage> {
-    let jwt_service = JwtServiceImpl::new();
-
-    match jwt_service.verify_token(token) {
-        Ok(claims) => {
-            // Parser l'UUID depuis le claim "sub"
-            match Uuid::parse_str(&claims.sub) {
-                Ok(user_id) => {
-                    conn.set_authenticated(user_id, claims.username.clone());
-                    Some(ServerMessage::Authenticated {
-                        user_id,
-                        username: claims.username,
-                    })
-                }
-                Err(_) => Some(ServerMessage::AuthError {
-                    reason: "ID utilisateur invalide dans le token".to_string(),
-                }),
-            }
-        }
-        Err(_) => Some(ServerMessage::AuthError {
-            reason: "Token invalide ou expiré".to_string(),
-        }),
-    }
-}
-
-/// Rejoindre un serveur
-async fn handle_join_server(
+/// Après authentification, l'utilisateur est automatiquement marqué connecté
+async fn handle_authenticate(
     conn: &mut ConnectionState,
     state: &WsHandlerState,
-    server_id: Uuid,
+    token: &str,
 ) -> Option<ServerMessage> {
-    let user_id = conn.user_id();
-    let username = conn.username().to_string();
+    let jwt_service = JwtServiceImpl::new();
 
-    // Vérifier que l'utilisateur est membre du serveur (via PostgreSQL)
-    {
+    let (user_id, username) = match jwt_service.verify_token(token) {
+        Ok(claims) => match Uuid::parse_str(&claims.sub) {
+            Ok(user_id) => (user_id, claims.username),
+            Err(_) => {
+                return Some(ServerMessage::AuthError {
+                    reason: "ID utilisateur invalide dans le token".to_string(),
+                });
+            }
+        },
+        Err(_) => {
+            return Some(ServerMessage::AuthError {
+                reason: "Token invalide ou expiré".to_string(),
+            });
+        }
+    };
+
+    // Marquer la connexion comme authentifiée
+    conn.set_authenticated(user_id, username.clone());
+
+    // Récupérer la liste des serveurs dont l'utilisateur est membre (via PostgreSQL)
+    let server_ids = {
         let mut db_conn = match state.db_pool.get() {
             Ok(c) => c,
             Err(e) => {
@@ -238,14 +219,8 @@ async fn handle_join_server(
         };
 
         let mut member_repo = DieselMemberRepository::new(&mut db_conn);
-        match member_repo.find_by_server_and_user(server_id, user_id) {
-            Ok(Some(_)) => {} // OK, l'utilisateur est membre
-            Ok(None) => {
-                return Some(ServerMessage::error(
-                    ErrorCode::NotMember,
-                    "Vous n'êtes pas membre de ce serveur",
-                ));
-            }
+        match member_repo.find_servers_by_user(user_id) {
+            Ok(ids) => ids,
             Err(e) => {
                 return Some(ServerMessage::error(
                     ErrorCode::InternalError,
@@ -253,69 +228,50 @@ async fn handle_join_server(
                 ));
             }
         }
-    }
+    };
 
-    // Créer l'entrée ConnectedUser pour l'état global
+    // Enregistrer l'utilisateur dans l'état global
     let connected_user = ConnectedUser {
         user_id,
         username: username.clone(),
+        server_ids: server_ids.clone(),
         sender: conn.self_sender.clone(),
     };
+    state.ws_state.register_user(connected_user).await;
 
-    // Rejoindre le serveur dans l'état global
-    let _rx = state
-        .ws_state
-        .join_server(server_id, connected_user)
-        .await;
-    conn.join_server(server_id);
+    // Notifier les autres utilisateurs sur chaque serveur que cet utilisateur est en ligne
+    for server_id in &server_ids {
+        state
+            .ws_state
+            .broadcast_to_server(
+                *server_id,
+                ServerMessage::UserOnline {
+                    server_id: *server_id,
+                    user_id,
+                    username: username.clone(),
+                },
+            )
+            .await;
+    }
 
-    // Notifier les autres utilisateurs du serveur
-    state
-        .ws_state
-        .broadcast_to_server(
-            server_id,
-            ServerMessage::UserOnline {
-                server_id,
-                user_id,
-                username: username.clone(),
-            },
-        )
-        .await;
+    // Envoyer la présence de chaque serveur à ce client
+    for server_id in &server_ids {
+        let online = state.ws_state.get_online_users(*server_id).await;
+        let users: Vec<OnlineUser> = online
+            .into_iter()
+            .map(|(id, name)| OnlineUser {
+                user_id: id,
+                username: name,
+            })
+            .collect();
 
-    // Envoyer la liste des utilisateurs en ligne à ce client
-    let online = state.ws_state.get_online_users(server_id).await;
-    let users: Vec<OnlineUser> = online
-        .into_iter()
-        .map(|(id, name)| OnlineUser {
-            user_id: id,
-            username: name,
-        })
-        .collect();
+        let _ = conn.send(ServerMessage::PresenceList {
+            server_id: *server_id,
+            users,
+        });
+    }
 
-    let _ = conn.send(ServerMessage::PresenceList { server_id, users });
-
-    Some(ServerMessage::JoinedServer { server_id })
-}
-
-/// Quitter un serveur
-async fn handle_leave_server(
-    conn: &mut ConnectionState,
-    state: &WsHandlerState,
-    server_id: Uuid,
-) -> Option<ServerMessage> {
-    let user_id = conn.user_id();
-
-    // Retirer de l'état global
-    state.ws_state.leave_server(server_id, user_id).await;
-    conn.leave_server(server_id);
-
-    // Notifier les autres
-    state
-        .ws_state
-        .broadcast_to_server(server_id, ServerMessage::UserOffline { server_id, user_id })
-        .await;
-
-    Some(ServerMessage::LeftServer { server_id })
+    Some(ServerMessage::Authenticated { user_id, username })
 }
 
 /// Quitter un channel
@@ -396,7 +352,6 @@ async fn handle_send_message(
         };
 
         let mut member_repo = DieselMemberRepository::new(&mut db_conn);
-
         match member_repo.find_by_server_and_user(server_id, user_id) {
             Ok(Some(_)) => {}
             Ok(None) => {
@@ -696,14 +651,11 @@ async fn handle_stop_typing(
 /// Nettoyage à la déconnexion
 async fn cleanup_connection(conn: &ConnectionState, state: &SharedState) {
     if let Some(user_id) = conn.user_id {
-        // Récupérer les serveurs rejoints
-        let servers = conn.get_joined_servers();
+        // Récupérer les serveurs et désinscrire l'utilisateur
+        let server_ids = state.cleanup_user(user_id).await;
 
-        // Retirer de tous les serveurs
-        for server_id in &servers {
-            state.leave_server(*server_id, user_id).await;
-
-            // Notifier les autres
+        // Notifier les autres utilisateurs sur chaque serveur
+        for server_id in &server_ids {
             state
                 .broadcast_to_server(
                     *server_id,
@@ -714,8 +666,5 @@ async fn cleanup_connection(conn: &ConnectionState, state: &SharedState) {
                 )
                 .await;
         }
-
-        // Nettoyer les indicateurs de frappe
-        state.clear_user_typing(user_id).await;
     }
 }

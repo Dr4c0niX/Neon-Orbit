@@ -1,57 +1,26 @@
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
-use tokio::sync::{broadcast, mpsc, RwLock};
+use tokio::sync::{mpsc, RwLock};
 use uuid::Uuid;
 
 use crate::repositories::traits::MessageRepository;
 use crate::websocket::messages::ServerMessage;
 
-/// Capacité du canal broadcast par serveur
-const BROADCAST_CAPACITY: usize = 256;
-
-/// Informations sur un utilisateur connecté à un serveur
+/// Informations sur un utilisateur connecté globalement
 #[derive(Debug, Clone)]
 pub struct ConnectedUser {
     pub user_id: Uuid,
     pub username: String,
+    pub server_ids: Vec<Uuid>,
     pub sender: mpsc::UnboundedSender<ServerMessage>,
-}
-
-/// État de présence pour un serveur 
-#[derive(Debug)]
-pub struct ServerPresence {
-    pub users: HashMap<Uuid, ConnectedUser>,
-    pub tx: broadcast::Sender<ServerMessage>,
-}
-
-impl ServerPresence {
-    /// Crée un nouvel état de présence pour un serveur
-    pub fn new() -> Self {
-        let (tx, _) = broadcast::channel(BROADCAST_CAPACITY);
-        Self {
-            users: HashMap::new(),
-            tx,
-        }
-    }
-
-    /// Retourne le nombre d'utilisateurs connectés
-    pub fn user_count(&self) -> usize {
-        self.users.len()
-    }
-}
-
-impl Default for ServerPresence {
-    fn default() -> Self {
-        Self::new()
-    }
 }
 
 /// État global du système WebSocket
 pub struct WsState {
-    /// Présence par serveur : server_id -> état de présence
-    pub servers: RwLock<HashMap<Uuid, ServerPresence>>,
+    /// Utilisateurs connectés globalement : user_id -> ConnectedUser
+    pub connected_users: RwLock<HashMap<Uuid, ConnectedUser>>,
 
-    /// Indicateurs de frappe 
+    /// Indicateurs de frappe : channel_id -> set de user_id
     pub typing: RwLock<HashMap<Uuid, HashSet<Uuid>>>,
 
     /// Repository messages (MongoDB)
@@ -62,88 +31,89 @@ impl WsState {
     /// Crée un nouvel état global
     pub fn new(message_repo: Arc<dyn MessageRepository>) -> Self {
         Self {
-            servers: RwLock::new(HashMap::new()),
+            connected_users: RwLock::new(HashMap::new()),
             typing: RwLock::new(HashMap::new()),
             message_repo,
         }
     }
 
-    /// Ajoute un utilisateur à un serveur
-    pub async fn join_server(
-        &self,
-        server_id: Uuid,
-        user: ConnectedUser,
-    ) -> broadcast::Receiver<ServerMessage> {
-        let mut servers = self.servers.write().await;
-
-        // Créer l'entrée du serveur si elle n'existe pas
-        let presence = servers.entry(server_id).or_insert_with(ServerPresence::new);
-
-        // S'abonner au canal broadcast
-        let rx = presence.tx.subscribe();
-
-        // Ajouter l'utilisateur
-        presence.users.insert(user.user_id, user);
-
-        rx
+    /// Enregistre un utilisateur comme connecté globalement.
+    /// Appelé après l'authentification JWT.
+    pub async fn register_user(&self, user: ConnectedUser) {
+        let mut users = self.connected_users.write().await;
+        users.insert(user.user_id, user);
     }
 
-    /// Retire un utilisateur d'un serveur
-    pub async fn leave_server(&self, server_id: Uuid, user_id: Uuid) {
-        let mut servers = self.servers.write().await;
-
-        if let Some(presence) = servers.get_mut(&server_id) {
-            presence.users.remove(&user_id);
-
-            // Note: on ne supprime pas l'entrée du serveur même si vide pour éviter de recréer le canal broadcast trop souvent
+    /// Déconnecte un utilisateur globalement.
+    /// Retourne la liste des serveurs dont il était membre.
+    pub async fn unregister_user(&self, user_id: Uuid) -> Vec<Uuid> {
+        let mut users = self.connected_users.write().await;
+        if let Some(user) = users.remove(&user_id) {
+            user.server_ids
+        } else {
+            vec![]
         }
     }
 
-    /// Récupère la liste des utilisateurs en ligne sur un serveurr
+    /// Met à jour la liste des serveurs d'un utilisateur connecté.
+    /// Utile quand il rejoint/quitte un serveur via HTTP pendant qu'il est connecté.
+    pub async fn update_user_servers(&self, user_id: Uuid, server_ids: Vec<Uuid>) {
+        let mut users = self.connected_users.write().await;
+        if let Some(user) = users.get_mut(&user_id) {
+            user.server_ids = server_ids;
+        }
+    }
+
+    /// Ajoute un serveur à la liste d'un utilisateur connecté.
+    pub async fn add_server_to_user(&self, user_id: Uuid, server_id: Uuid) {
+        let mut users = self.connected_users.write().await;
+        if let Some(user) = users.get_mut(&user_id) {
+            if !user.server_ids.contains(&server_id) {
+                user.server_ids.push(server_id);
+            }
+        }
+    }
+
+    /// Retire un serveur de la liste d'un utilisateur connecté.
+    pub async fn remove_server_from_user(&self, user_id: Uuid, server_id: Uuid) {
+        let mut users = self.connected_users.write().await;
+        if let Some(user) = users.get_mut(&user_id) {
+            user.server_ids.retain(|id| *id != server_id);
+        }
+    }
+
+    /// Récupère la liste des utilisateurs en ligne sur un serveur donné.
+    /// Filtre les utilisateurs connectés qui ont ce serveur dans leur liste.
     pub async fn get_online_users(&self, server_id: Uuid) -> Vec<(Uuid, String)> {
-        let servers = self.servers.read().await;
-
-        servers
-            .get(&server_id)
-            .map(|presence| {
-                presence
-                    .users
-                    .values()
-                    .map(|u| (u.user_id, u.username.clone()))
-                    .collect()
-            })
-            .unwrap_or_default()
+        let users = self.connected_users.read().await;
+        users
+            .values()
+            .filter(|u| u.server_ids.contains(&server_id))
+            .map(|u| (u.user_id, u.username.clone()))
+            .collect()
     }
 
-    /// Vérifie si un utilisateur est connecté à un serveur
-    pub async fn is_user_online(&self, server_id: Uuid, user_id: Uuid) -> bool {
-        let servers = self.servers.read().await;
-
-        servers
-            .get(&server_id)
-            .map(|presence| presence.users.contains_key(&user_id))
-            .unwrap_or(false)
+    /// Vérifie si un utilisateur est connecté (globalement)
+    pub async fn is_user_online(&self, _server_id: Uuid, user_id: Uuid) -> bool {
+        let users = self.connected_users.read().await;
+        users.contains_key(&user_id)
     }
 
-    /// Broadcast un message à tous les utilisateurs d'un serveur
+    /// Broadcast un message à tous les utilisateurs connectés qui sont membres d'un serveur
     pub async fn broadcast_to_server(&self, server_id: Uuid, message: ServerMessage) {
-        let servers = self.servers.read().await;
-
-        if let Some(presence) = servers.get(&server_id) {
-            // send() retourne une erreur si pas de receivers, ce qui est OK
-            let _ = presence.tx.send(message);
+        let users = self.connected_users.read().await;
+        for user in users.values() {
+            if user.server_ids.contains(&server_id) {
+                let _ = user.sender.send(message.clone());
+            }
         }
     }
 
     /// Envoie un message directement à un utilisateur spécifique
-    pub async fn send_to_user(&self, server_id: Uuid, user_id: Uuid, message: ServerMessage) {
-        let servers = self.servers.read().await;
-
-        if let Some(presence) = servers.get(&server_id) {
-            if let Some(user) = presence.users.get(&user_id) {
-                // Ignore l'erreur si le receiver est fermé
-                let _ = user.sender.send(message);
-            }
+    pub async fn send_to_user(&self, _server_id: Uuid, user_id: Uuid, message: ServerMessage) {
+        let users = self.connected_users.read().await;
+        if let Some(user) = users.get(&user_id) {
+            let _ = user.sender.send(message);
         }
     }
 
@@ -151,13 +121,12 @@ impl WsState {
     pub async fn start_typing(&self, channel_id: Uuid, user_id: Uuid) -> bool {
         let mut typing = self.typing.write().await;
         let users = typing.entry(channel_id).or_default();
-        users.insert(user_id) // true si nouvellement ajouté
+        users.insert(user_id)
     }
 
     /// Retire l'indicateur de frappe pour un utilisateur
     pub async fn stop_typing(&self, channel_id: Uuid, user_id: Uuid) -> bool {
         let mut typing = self.typing.write().await;
-
         if let Some(users) = typing.get_mut(&channel_id) {
             users.remove(&user_id)
         } else {
@@ -174,26 +143,16 @@ impl WsState {
     /// Nettoie tous les indicateurs de frappe d'un utilisateur
     pub async fn clear_user_typing(&self, user_id: Uuid) {
         let mut typing = self.typing.write().await;
-
         for users in typing.values_mut() {
             users.remove(&user_id);
         }
     }
 
-    /// Nettoie complètement un utilisateur de tous les serveurs
-    pub async fn cleanup_user(&self, user_id: Uuid, server_ids: &[Uuid]) {
-        // Retirer des serveurs
-        {
-            let mut servers = self.servers.write().await;
-            for server_id in server_ids {
-                if let Some(presence) = servers.get_mut(server_id) {
-                    presence.users.remove(&user_id);
-                }
-            }
-        }
-
-        // Nettoyer le typing
+    /// Nettoie complètement un utilisateur
+    pub async fn cleanup_user(&self, user_id: Uuid) -> Vec<Uuid> {
+        let server_ids = self.unregister_user(user_id).await;
         self.clear_user_typing(user_id).await;
+        server_ids
     }
 }
 
