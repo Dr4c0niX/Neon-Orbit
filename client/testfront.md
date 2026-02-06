@@ -25,7 +25,7 @@ Les paquets principaux sont :
 Il existe plusieurs commandes principales à connaître.
 
 ### Lancer tous les tests simplement
-Cette commande exécute tous les fichiers de test (`.test.tsx` ou `.spec.tsx`).
+Cette commande exécute tous les fichiers de test (`.test.jsx` ou `.spec.jsx`).
 
 ```bash
 npm run test
@@ -55,12 +55,12 @@ Pour ce projet, nous utilisons des **Tests Unitaires à côté du code**.
 Les fichiers de test sont placés dans un dossier `__tests__/` ou directement à côté du composant testé.
 
 Exemple pour un composant Chat :
-- Code source : `src/components/Chat/ChatBox.tsx`
-- Fichier de test : `src/components/Chat/__tests__/ChatBox.test.tsx`
+- Code source : `src/components/Chat/ChatBox.jsx`
+- Fichier de test : `src/components/Chat/__tests__/ChatBox.test.jsx`
 
 Convention de nommage :
-- `*.test.tsx` : Tests de composants React
-- `*.test.ts` : Tests de fonctions utilitaires
+- `*.test.jsx` : Tests de composants React
+- `*.test.js` : Tests de fonctions utilitaires
 
 ---
 
@@ -71,12 +71,12 @@ Nous suivons une **Clean Architecture** côté client également :
 - **Composants UI** : Dans `src/components/`. Ils affichent les données et émettent des événements.
 - **Hooks Métier** : Dans `src/hooks/`. Ils gèrent la logique (WebSocket, état, etc.).
 - **Services** : Dans `src/services/`. Ils communiquent avec l'API/WebSocket.
-- **Types** : Dans `src/types/`. Définitions TypeScript partagées.
+- **Utils** : Dans `src/utils/`. Fonctions utilitaires réutilisables.
 
 **Règle importante** : Les composants ne doivent **jamais** contenir de logique complexe. Ils délèguent aux hooks.
 
 Exemple d'import dans un composant :
-```typescript
+```javascript
 import { useChatRoom } from '@/hooks/useChatRoom';
 ```
 
@@ -96,27 +96,31 @@ Pour tester un composant ou un hook sans se connecter au vrai serveur WebSocket,
 
 Voici à quoi ressemble un test standard pour un composant React :
 
-```typescript
-// src/components/Chat/__tests__/ChatBox.test.tsx
+```javascript
+// src/components/Chat/__tests__/ChatBox.test.jsx
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import ChatBox from '../ChatBox';
+import { useChatRoom } from '@/hooks/useChatRoom';
 
 // 1. Mock du hook personnalisé
 vi.mock('@/hooks/useChatRoom', () => ({
-  useChatRoom: vi.fn(() => ({
-    messages: [
-      { id: '1', user: 'Alice', content: 'Hello', timestamp: Date.now() }
-    ],
-    sendMessage: vi.fn(),
-    isConnected: true
-  }))
+  useChatRoom: vi.fn()
 }));
 
 // 2. Tests groupés
 describe('ChatBox Component', () => {
   beforeEach(() => {
     vi.clearAllMocks(); // Réinitialiser les mocks entre chaque test
+    
+    // Configuration par défaut du mock
+    useChatRoom.mockReturnValue({
+      messages: [
+        { id: '1', user: 'Alice', content: 'Hello', timestamp: Date.now() }
+      ],
+      sendMessage: vi.fn(),
+      isConnected: true
+    });
   });
 
   it('affiche les messages reçus', () => {
@@ -128,10 +132,10 @@ describe('ChatBox Component', () => {
     expect(screen.getByText('Alice')).toBeInTheDocument();
   });
 
-  it('envoie un message lors du clic sur le bouton', async () => {
+  it('envoie un message lors du clic sur le bouton', () => {
     // A. Préparation
     const mockSendMessage = vi.fn();
-    vi.mocked(useChatRoom).mockReturnValue({
+    useChatRoom.mockReturnValue({
       messages: [],
       sendMessage: mockSendMessage,
       isConnected: true
@@ -149,6 +153,21 @@ describe('ChatBox Component', () => {
     // C. Vérification
     expect(mockSendMessage).toHaveBeenCalledWith('Test message');
   });
+
+  it('désactive le bouton si non connecté', () => {
+    // A. Préparation
+    useChatRoom.mockReturnValue({
+      messages: [],
+      sendMessage: vi.fn(),
+      isConnected: false
+    });
+
+    render(<ChatBox roomId="room-1" />);
+
+    // B. Vérification
+    const button = screen.getByRole('button', { name: /envoyer/i });
+    expect(button).toBeDisabled();
+  });
 });
 ```
 
@@ -156,20 +175,26 @@ describe('ChatBox Component', () => {
 
 Pour tester un hook personnalisé, utilisez `renderHook` de `@testing-library/react` :
 
-```typescript
-// src/hooks/__tests__/useChatRoom.test.ts
-import { describe, it, expect, vi } from 'vitest';
-import { renderHook, waitFor } from '@testing-library/react';
+```javascript
+// src/hooks/__tests__/useChatRoom.test.js
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { renderHook, waitFor, act } from '@testing-library/react';
 import { useChatRoom } from '../useChatRoom';
+import * as websocketService from '@/services/websocket';
 
 // Mock du service WebSocket
 vi.mock('@/services/websocket', () => ({
   connect: vi.fn(),
   sendMessage: vi.fn(),
-  disconnect: vi.fn()
+  disconnect: vi.fn(),
+  onMessage: vi.fn()
 }));
 
 describe('useChatRoom Hook', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
   it('initialise avec un tableau de messages vide', () => {
     // A. Préparation & Action
     const { result } = renderHook(() => useChatRoom('room-1'));
@@ -179,18 +204,86 @@ describe('useChatRoom Hook', () => {
     expect(result.current.isConnected).toBe(false);
   });
 
+  it('se connecte au WebSocket au montage', () => {
+    // A. Action
+    renderHook(() => useChatRoom('room-1'));
+
+    // B. Vérification
+    expect(websocketService.connect).toHaveBeenCalledWith('room-1');
+  });
+
   it('ajoute un message à la liste lors de la réception', async () => {
+    // A. Préparation
+    let messageCallback;
+    websocketService.onMessage.mockImplementation((cb) => {
+      messageCallback = cb;
+    });
+
     const { result } = renderHook(() => useChatRoom('room-1'));
 
-    // Simuler la réception d'un message
-    const newMessage = { id: '1', user: 'Bob', content: 'Hi', timestamp: Date.now() };
-    
-    // Déclencher l'événement (nécessite un mock plus avancé du WebSocket)
-    // ...
+    // B. Action - Simuler la réception d'un message
+    const newMessage = { 
+      id: '1', 
+      user: 'Bob', 
+      content: 'Hi', 
+      timestamp: Date.now() 
+    };
 
+    act(() => {
+      messageCallback(newMessage);
+    });
+
+    // C. Vérification
     await waitFor(() => {
       expect(result.current.messages).toHaveLength(1);
+      expect(result.current.messages[0].content).toBe('Hi');
     });
+  });
+
+  it('envoie un message via le service WebSocket', () => {
+    // A. Préparation
+    const { result } = renderHook(() => useChatRoom('room-1'));
+
+    // B. Action
+    act(() => {
+      result.current.sendMessage('Hello World');
+    });
+
+    // C. Vérification
+    expect(websocketService.sendMessage).toHaveBeenCalledWith('Hello World');
+  });
+});
+```
+
+### Exemple de Test de Fonction Utilitaire
+
+Pour tester une fonction simple :
+
+```javascript
+// src/utils/__tests__/formatDate.test.js
+import { describe, it, expect } from 'vitest';
+import { formatDate, isToday } from '../formatDate';
+
+describe('formatDate Utils', () => {
+  it('formate une date au format FR', () => {
+    const date = new Date('2026-02-06T10:30:00');
+    const result = formatDate(date);
+    
+    expect(result).toBe('06/02/2026 10:30');
+  });
+
+  it('détecte si une date est aujourd\'hui', () => {
+    const today = new Date();
+    const yesterday = new Date(Date.now() - 86400000);
+
+    expect(isToday(today)).toBe(true);
+    expect(isToday(yesterday)).toBe(false);
+  });
+
+  it('gère les dates invalides', () => {
+    const invalidDate = new Date('invalid');
+    
+    expect(formatDate(invalidDate)).toBe('Date invalide');
   });
 });
 ```
@@ -208,24 +301,37 @@ Chaque test doit suivre cette structure :
 
 ### Matchers courants
 
-```typescript
+```javascript
 // Présence dans le DOM
 expect(element).toBeInTheDocument();
 expect(element).not.toBeInTheDocument();
 
 // Visibilité
 expect(element).toBeVisible();
+expect(element).not.toBeVisible();
 
 // Contenu texte
 expect(element).toHaveTextContent('Hello');
+expect(element).toHaveTextContent(/hello/i); // Insensible à la casse
 
 // Attributs
 expect(input).toHaveValue('test');
 expect(button).toBeDisabled();
+expect(button).toBeEnabled();
+expect(checkbox).toBeChecked();
+
+// Classes CSS
+expect(element).toHaveClass('active');
 
 // Appels de fonction
+expect(mockFn).toHaveBeenCalled();
 expect(mockFn).toHaveBeenCalledTimes(1);
 expect(mockFn).toHaveBeenCalledWith('arg1', 'arg2');
+
+// Tableaux et objets
+expect(array).toHaveLength(3);
+expect(array).toContain('value');
+expect(object).toEqual({ key: 'value' });
 ```
 
 ### Règles d'Or
@@ -246,19 +352,29 @@ expect(mockFn).toHaveBeenCalledWith('arg1', 'arg2');
 Si un test échoue :
 
 1. Utilisez `screen.debug()` pour afficher le DOM actuel :
-   ```typescript
+   ```javascript
    screen.debug(); // Affiche tout le DOM
    screen.debug(element); // Affiche un élément spécifique
    ```
 
 2. Lancez un seul test avec `.only` :
-   ```typescript
-   it.only('ce test uniquement', () => { ... });
+   ```javascript
+   it.only('ce test uniquement', () => { 
+     // ... 
+   });
    ```
 
 3. Vérifiez les mocks avec `console.log` :
-   ```typescript
-   console.log(vi.mocked(myFunction).mock.calls);
+   ```javascript
+   console.log(mockFunction.mock.calls); // Tous les appels
+   console.log(mockFunction.mock.calls[0]); // Premier appel
+   ```
+
+4. Utilisez `waitFor` pour les actions asynchrones :
+   ```javascript
+   await waitFor(() => {
+     expect(screen.getByText('Chargé')).toBeInTheDocument();
+   });
    ```
 
 ---
@@ -287,29 +403,40 @@ Priorisez les tests sur :
 
 ## 9. Configuration Vitest
 
-Le fichier `vitest.config.ts` à la racine du projet `client/` contient :
+Le fichier `vitest.config.js` à la racine du projet `client/` contient :
 
-```typescript
+```javascript
 import { defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
+import path from 'path';
 
 export default defineConfig({
   plugins: [react()],
+  resolve: {
+    alias: {
+      '@': path.resolve(__dirname, './src')
+    }
+  },
   test: {
     environment: 'jsdom', // Simule un navigateur
-    setupFiles: './src/test/setup.ts', // Setup global
+    setupFiles: './src/test/setup.js', // Setup global
     coverage: {
       provider: 'v8',
-      reporter: ['text', 'html'],
-      exclude: ['node_modules/', 'src/test/']
+      reporter: ['text', 'html', 'lcov'],
+      exclude: [
+        'node_modules/',
+        'src/test/',
+        '**/*.test.js',
+        '**/*.test.jsx'
+      ]
     }
   }
 });
 ```
 
-Le fichier `src/test/setup.ts` contient les imports globaux :
+Le fichier `src/test/setup.js` contient les imports globaux :
 
-```typescript
+```javascript
 import '@testing-library/jest-dom';
 import { cleanup } from '@testing-library/react';
 import { afterEach } from 'vitest';
@@ -318,6 +445,38 @@ import { afterEach } from 'vitest';
 afterEach(() => {
   cleanup();
 });
+
+// Mock global de window.matchMedia (pour les composants responsifs)
+Object.defineProperty(window, 'matchMedia', {
+  writable: true,
+  value: (query) => ({
+    matches: false,
+    media: query,
+    onchange: null,
+    addListener: () => {},
+    removeListener: () => {},
+    addEventListener: () => {},
+    removeEventListener: () => {},
+    dispatchEvent: () => {}
+  })
+});
+```
+
+---
+
+## 10. Configuration package.json
+
+Ajoutez ces scripts dans votre `package.json` :
+
+```json
+{
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:coverage": "vitest run --coverage",
+    "test:ui": "vitest --ui"
+  }
+}
 ```
 
 ---
@@ -329,6 +488,7 @@ afterEach(() => {
 | `npm run test` | Lance tous les tests une fois |
 | `npm run test:watch` | Mode watch (auto-reload) |
 | `npm run test:coverage` | Génère le rapport de couverture |
+| `npm run test:ui` | Interface graphique pour voir les tests |
 | `npm run test -- MyComponent` | Lance uniquement les tests contenant "MyComponent" |
 
 ---
