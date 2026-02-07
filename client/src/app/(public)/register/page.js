@@ -12,6 +12,7 @@ import { useAuth } from '@/context/AuthContext';
 export default function Register() {
   const [email, setEmail] = useState('');
   const [username, setUsername] = useState('');
+  const [biography, setBiography] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [avatar_url, setAvatarUrl] = useState(null);
@@ -65,7 +66,7 @@ export default function Register() {
     setIsLoading(true);
 
     try {
-      await register(email, username, password, avatar_url);
+      await register(email, username, password, avatar_url, biography);
       router.push('/home');
     } catch (err) {
       const serverError = err.response?.data?.error;
@@ -135,6 +136,19 @@ export default function Register() {
 
               <Input label="Email" type="email" placeholder="votre@email.com" value={email} onChange={(e) => setEmail(e.target.value)} required />
               <Input label="Nom d'utilisateur" type="text" placeholder="neonorbit67" value={username} onChange={(e) => setUsername(e.target.value)} required />
+              
+              <div className="w-full text-left">
+                <label className="block text-sm font-bold tracking-widest uppercase mb-2 text-cyan-400">
+                  Biographie (facultatif)
+                </label>
+                <textarea
+                  placeholder="Dites quelque chose sur vous..."
+                  value={biography}
+                  onChange={(e) => setBiography(e.target.value)}
+                  className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-lg text-white placeholder-white/30 backdrop-blur-md focus:outline-none focus:border-cyan-500/50 focus:bg-cyan-500/5 transition-all resize-none h-24"
+                />
+              </div>
+
               <Input label="Mot de passe" type="password" placeholder="••••••••" value={password} onChange={(e) => setPassword(e.target.value)} required />
               <Input label="Confirmer le mot de passe" type="password" placeholder="••••••••" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} required />
               
