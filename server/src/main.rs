@@ -26,6 +26,8 @@ use models::message::Message;
 use s3::bucket::Bucket;
 use s3::creds::Credentials;
 use s3::region::Region;
+use std::sync::Arc;
+use crate::repositories::traits::MessageRepository;
 
 /// Pool de connexions PostgreSQL (réutilisation des connexions)
 pub type DbPool = r2d2::Pool<ConnectionManager<PgConnection>>;
@@ -34,6 +36,7 @@ pub type DbPool = r2d2::Pool<ConnectionManager<PgConnection>>;
 #[derive(Clone)]
 pub struct AppState { 
     pub db: DbPool,
+    pub message_repo: Arc<dyn MessageRepository>,
     pub bucket: Bucket,
 }
 
@@ -85,11 +88,17 @@ async fn main() {
         .with_path_style();
 
     // États applicatifs
-    let state = AppState { db: pool, bucket };
-
     let mongo_repo = MongoRepo { collection: messages_collection };
+    let mongo_repo_arc: Arc<dyn MessageRepository> = Arc::new(mongo_repo);
+
+    let state = AppState {
+        db: pool,
+        bucket,
+        message_repo: mongo_repo_arc.clone(),
+    };
+
     // Arc = partage entre toutes les connexions
-    let ws_state = std::sync::Arc::new(WsState::new(std::sync::Arc::new(mongo_repo)));
+    let ws_state = std::sync::Arc::new(WsState::new(mongo_repo_arc));
 
     // --- CORS (autorise le frontend à appeler l'API) ---
     let cors = CorsLayer::new()

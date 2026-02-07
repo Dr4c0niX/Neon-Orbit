@@ -18,10 +18,15 @@ pub fn create_router(ws_state: SharedState, app_state: AppState) -> Router {
     let ws_handler_state = WsHandlerState {ws_state: ws_state.clone(),db_pool: app_state.db.clone()};
     let ws_routes = ws::get_router(ws_handler_state);
 
-    // 2. Messages (suppression via HTTP)
+    // 2. Messages (suppression via HTTP + historique)
     let message_routes = Router::new()
         .route("/messages/:id", delete(messages::delete_message))
-        .with_state(ws_state); 
+        .with_state(ws_state);
+
+    // 2b. Messages historique 
+    let message_history_routes = Router::new()
+        .route("/channels/:id/messages", get(messages::get_channel_messages))
+        .with_state(app_state.clone());
 
     // 3. Auth (inscription, connexion, déconnexion) + User Profile
     let auth_routes = Router::new()
@@ -78,6 +83,7 @@ pub fn create_router(ws_state: SharedState, app_state: AppState) -> Router {
         .route("/", get(crate::health_check))
         .merge(ws_routes)
         .merge(message_routes)
+        .merge(message_history_routes)
         .merge(auth_routes)
         .merge(server_routes)
         .merge(member_routes)
