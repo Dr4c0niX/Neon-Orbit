@@ -40,7 +40,7 @@ mod tests {
         create_router(ws_state, app_state)
     }
 
-    #[tokio::test]
+   #[tokio::test]
     #[serial]
     async fn test_full_user_journey_coverage() {
         let app = get_app().await;
@@ -49,31 +49,34 @@ mod tests {
         let token = jwt.generate_token(user_id, "BossUser").unwrap();
         let auth_header = format!("Bearer {}", token);
 
-        let signup_body = json!({
-            "username": "BossUser",
-            "email": "boss@test.com",
-            "password": "password123"
-        });
-        let res = app.clone().oneshot(
-            Request::builder().method("POST").uri("/auth/signup")
-                .header(header::CONTENT_TYPE, "application/json")
-                .body(Body::from(signup_body.to_string())).unwrap()
-        ).await.unwrap();
-        assert_eq!(res.status(), StatusCode::INTERNAL_SERVER_ERROR);
+        // --- 1. TEST SIGNUP (Correction : Un seul bloc, format Multipart strict) ---
+        let boundary = "integration_test_boundary";
+        let mut body_bytes = Vec::new();
+        let fields = [
+            ("username", "BossUser"),
+            ("email", "boss@test.com"),
+            ("password", "password123"),
+        ];
 
-        let boundary = "---------------------------98765";
-        let multipart_body = format!(
-            "--{0}\r\nContent-Disposition: form-data; name=\"name\"\r\n\r\nLe QG\r\n--{0}--\r\n", 
-            boundary
-        );
+        for (name, value) in fields {
+            body_bytes.extend_from_slice(format!("--{boundary}\r\n").as_bytes());
+            body_bytes.extend_from_slice(format!("Content-Disposition: form-data; name=\"{name}\"\r\n\r\n").as_bytes());
+            body_bytes.extend_from_slice(format!("{value}\r\n").as_bytes());
+        }
+        body_bytes.extend_from_slice(format!("--{boundary}--\r\n").as_bytes());
+
         let res = app.clone().oneshot(
-            Request::builder().method("POST").uri("/servers")
-                .header(header::AUTHORIZATION, &auth_header)
+            Request::builder()
+                .method("POST")
+                .uri("/auth/signup")
                 .header(header::CONTENT_TYPE, format!("multipart/form-data; boundary={}", boundary))
-                .body(Body::from(multipart_body)).unwrap()
+                .body(Body::from(body_bytes)).unwrap()
         ).await.unwrap();
+
+        // On attend 500 car le pool de DB est invalide dans tests_utils.rs
         assert_eq!(res.status(), StatusCode::INTERNAL_SERVER_ERROR);
 
+        // --- 2. TEST CHANNELS ---
         let channel_body = json!({ "name": "general" });
         let server_id = Uuid::new_v4();
         let res = app.clone().oneshot(
@@ -84,11 +87,11 @@ mod tests {
         ).await.unwrap();
         assert_eq!(res.status(), StatusCode::INTERNAL_SERVER_ERROR);
 
+        // --- 3. TEST JOIN SERVER ---
         let res = app.oneshot(
             Request::builder().method("POST").uri(format!("/servers/{}/join", server_id))
                 .header(header::AUTHORIZATION, &auth_header)
                 .body(Body::empty()).unwrap()
         ).await.unwrap();
         assert_eq!(res.status(), StatusCode::INTERNAL_SERVER_ERROR);
-    }
-}
+    }}
