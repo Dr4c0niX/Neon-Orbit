@@ -25,6 +25,7 @@ export default defineConfig({
     coverage: {
       provider: "v8",
       reporter: ["text", "html", "json"],
+      reportOnFailure: true,
       all: true,
       include: ["src/**/*.{js,jsx}"],
       exclude: [
