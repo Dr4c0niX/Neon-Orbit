@@ -20,7 +20,8 @@ export default defineConfig({
   },
   test: {
     globals: true,
-    setupFiles: "./tests/setup.js",
+    environment: 'jsdom',
+    setupFiles: "./src/test/setup.js",
     coverage: {
       provider: "v8",
       reporter: ["text", "html", "json"],
