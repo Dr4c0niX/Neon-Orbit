@@ -1,6 +1,6 @@
 # Spécifications WebSocket - Neon Orbit
 
-Ce document décrit le système de communication temps réel de **Neon Orbit** via WebSocket.
+Ce document décrit le système de communication temps réel de **Neon Orbit** via WebSocket, ainsi que les endpoints HTTP associés aux messages.
 
 ---
 
@@ -12,7 +12,32 @@ Le serveur WebSocket permet aux clients de :
 - Afficher les indicateurs de frappe
 - Être notifié des modifications et suppressions de messages
 
-**Point d'entrée** : `ws://localhost:8080/ws`
+**Point d'entrée WebSocket** : `ws://localhost:8080/ws`
+
+---
+
+## Endpoints HTTP liés aux messages
+
+### GET /channels/{id}/messages - Historique des messages
+
+Récupère l'historique des messages d'un channel avec pagination cursor-based. Nécessite un token JWT et que l'utilisateur soit membre du serveur.
+
+| Query Param | Type            | Défaut | Description                          |
+|-------------|-----------------|--------|--------------------------------------|
+| `limit`     | integer (1-100) | 50     | Nombre max de messages               |
+| `before`    | ISO 8601        | null   | Messages créés avant cette date      |
+
+Les messages sont triés par date décroissante. Pour paginer, passer le `created_at` du dernier message comme `before`.
+
+**Erreurs** : 401 (token manquant/invalide), 403 (non membre), 404 (channel introuvable), 500 (erreur interne)
+
+### DELETE /messages/{id} - Supprimer un message
+
+Supprime un message par son ID MongoDB. Seul l'auteur, un admin ou le propriétaire du serveur peut supprimer un message.
+
+### POST /channels/{id}/messages - Envoyer un message
+
+> **Note** : L'envoi de messages se fait exclusivement via **WebSocket** (message `send_message`), pas via HTTP. Cela permet le broadcast temps réel à tous les membres du serveur. Voir la section [Gestion des messages](#gestion-des-messages).
 
 ---
 
