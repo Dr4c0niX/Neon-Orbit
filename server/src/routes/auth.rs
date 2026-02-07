@@ -14,6 +14,10 @@ use crate::services::jwt_service::JwtServiceImpl;
 use crate::services::traits::{AuthService, AuthError, JwtService};
 use crate::AppState;
 
+// ============================================================================
+// ROUTE PRODUCTION : register (Multipart)
+// ============================================================================
+
 pub async fn register(
     State(state): State<AppState>,
     mut multipart: Multipart,
