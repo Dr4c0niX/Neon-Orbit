@@ -13,10 +13,6 @@ mod tests {
     use crate::routes::auth::{register_json, login, logout};
     use crate::tests_utils::create_test_app_state;
 
-    // ========================================================================
-    // HELPER
-    // ========================================================================
-
     fn create_test_router() -> Router {
         let state = create_test_app_state();
         
@@ -26,10 +22,6 @@ mod tests {
             .route("/logout", post(logout))
             .with_state(state)
     }
-
-    // ========================================================================
-    // SUCCESS CASES - Teste que les routes compilent et répondent
-    // ========================================================================
 
     #[cfg(test)]
     mod success_cases {
@@ -84,7 +76,6 @@ mod tests {
                 .await
                 .unwrap();
 
-            // Sans DB, on attend une erreur 500
             assert_eq!(response.status(), StatusCode::INTERNAL_SERVER_ERROR);
         }
 
@@ -105,14 +96,9 @@ mod tests {
                 .await
                 .unwrap();
 
-            // Logout ne nécessite pas de DB, donc devrait réussir
             assert_eq!(response.status(), StatusCode::OK);
         }
     }
-
-    // ========================================================================
-    // ERROR CASES - Teste les validations d'entrée
-    // ========================================================================
 
     #[cfg(test)]
     mod error_cases {
@@ -134,7 +120,6 @@ mod tests {
                 .await
                 .unwrap();
 
-            // Devrait retourner 401 (pas de header)
             assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
         }
 
@@ -155,7 +140,6 @@ mod tests {
                 .await
                 .unwrap();
 
-            // Devrait retourner 401 (format invalide)
             assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
         }
 
@@ -178,17 +162,12 @@ mod tests {
                 .await
                 .unwrap();
 
-            // JSON invalide = 400 ou 422
             assert!(
                 response.status() == StatusCode::BAD_REQUEST ||
                 response.status() == StatusCode::UNPROCESSABLE_ENTITY
             );
         }
     }
-
-    // ========================================================================
-    // EDGE CASES - Teste les cas limites
-    // ========================================================================
 
     #[cfg(test)]
     mod edge_cases {
@@ -217,7 +196,6 @@ mod tests {
                 .await
                 .unwrap();
 
-            // Peut réussir ou échouer selon validation
             assert!(
                 response.status() == StatusCode::INTERNAL_SERVER_ERROR ||
                 response.status().is_client_error()
@@ -247,7 +225,6 @@ mod tests {
                 .await
                 .unwrap();
 
-            // Sans DB = erreur 500
             assert_eq!(response.status(), StatusCode::INTERNAL_SERVER_ERROR);
         }
 
@@ -268,7 +245,6 @@ mod tests {
                 .await
                 .unwrap();
 
-            // Devrait accepter (même si token vide)
             assert_eq!(response.status(), StatusCode::OK);
         }
     }
@@ -276,8 +252,6 @@ mod tests {
     #[cfg(test)]
 mod other_tests {
     use super::*;
-
-    // Ces tests "couvrent" le code même s'ils échouent à cause de la DB
 
     #[tokio::test]
     #[serial]
