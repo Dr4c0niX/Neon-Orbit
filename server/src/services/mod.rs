@@ -21,3 +21,5 @@ mod link_services_tests;
 mod server_services_tests;
 #[cfg(test)]
 mod channel_services_tests;
+#[cfg(test)]
+mod message_service_tests;
