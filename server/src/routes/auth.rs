@@ -14,6 +14,10 @@ use crate::services::jwt_service::JwtServiceImpl;
 use crate::services::traits::{AuthService, AuthError, JwtService};
 use crate::AppState;
 
+// ============================================================================
+// ROUTE PRODUCTION : register (Multipart)
+// ============================================================================
+
 pub async fn register(
     State(state): State<AppState>,
     mut multipart: Multipart,
@@ -119,6 +123,63 @@ pub async fn register(
         ).into_response(),
     }
 }
+
+// ============================================================================
+// ROUTE POUR LES TESTS : register_json (JSON simple)
+// ============================================================================
+
+/// Route simplifiée pour les tests (accepte JSON au lieu de Multipart)
+#[cfg(test)]
+pub async fn register_json(
+    State(state): State<AppState>,
+    Json(request): Json<RegisterRequest>,
+) -> impl IntoResponse {
+    let mut conn = match state.db.get() {
+        Ok(conn) => conn,
+        Err(_) => return (StatusCode::INTERNAL_SERVER_ERROR, "Database connection error").into_response(),
+    };
+    
+    let mut repo = DieselUserRepository::new(&mut conn);
+    let jwt = JwtServiceImpl::new();
+    let mut auth_service = AuthServiceImpl::new(&mut repo, &jwt);
+
+    // Avatar par défaut si non fourni
+    let mut request = request;
+    if request.avatar_url.is_none() {
+        request.avatar_url = Some("/chat-assets/user_avatar/default.png".to_string());
+    }
+    
+    match auth_service.register(request) {
+        Ok(user) => (
+            StatusCode::CREATED,
+            Json(serde_json::json!({
+                "message": "User created",
+                "username": user.username,
+                "avatar_url": user.avatar_url,
+                "biography": user.biography
+            }))
+        ).into_response(),
+
+        Err(AuthError::UsernameAlreadyExists) => (
+            StatusCode::CONFLICT,
+            Json(serde_json::json!({ "error": "Username already exists" }))
+        ).into_response(),
+
+        Err(AuthError::EmailAlreadyExists) => (
+            StatusCode::CONFLICT,
+            Json(serde_json::json!({ "error": "Email already exists" }))
+        ).into_response(),
+
+        Err(_) => (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(serde_json::json!({ "error": "Internal server error" }))
+        ).into_response(),
+    }
+}
+
+// ============================================================================
+// AUTRES ROUTES
+// ============================================================================
 
 pub async fn login(
     State(state): State<AppState>,

@@ -5,6 +5,9 @@ mod services;
 mod routes;
 mod websocket;
 
+#[cfg(test)]
+pub mod tests_utils;
+
 use axum::{
     response::Json,
     http::Method,

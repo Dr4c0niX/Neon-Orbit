@@ -11,6 +11,8 @@ pub mod member_route;
 pub mod link_route;
 pub mod servers;
 pub mod channels;
+#[cfg(test)]
+mod auth_tests;
 
 /// Crée le routeur principal de l'application
 pub fn create_router(ws_state: SharedState, app_state: AppState) -> Router {

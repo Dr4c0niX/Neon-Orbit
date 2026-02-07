@@ -1,0 +1,8 @@
+[configs.default]
+out = ["Html"]
+
+exclude-files = [
+    ".*tests\\.rs",
+    ".*test\\.rs",
+    "tests_utils\\.rs"
+]
