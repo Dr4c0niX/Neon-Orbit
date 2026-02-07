@@ -229,8 +229,3 @@ where
         Ok(message)
     }
 }
-
-#[cfg(test)]
-mod tests {
-
-}

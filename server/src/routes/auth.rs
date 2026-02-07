@@ -14,10 +14,6 @@ use crate::services::jwt_service::JwtServiceImpl;
 use crate::services::traits::{AuthService, AuthError, JwtService};
 use crate::AppState;
 
-// ============================================================================
-// ROUTE PRODUCTION : register (Multipart)
-// ============================================================================
-
 pub async fn register(
     State(state): State<AppState>,
     mut multipart: Multipart,
@@ -28,7 +24,6 @@ pub async fn register(
     let mut avatar_url = None;
     let mut biography = None;
 
-    // Analyse manuelle des champs Multipart
     while let Some(field) = multipart.next_field().await.unwrap_or(None) {
         let field_name = field.name().unwrap_or("").to_string();
 
@@ -124,11 +119,6 @@ pub async fn register(
     }
 }
 
-// ============================================================================
-// ROUTE POUR LES TESTS : register_json (JSON simple)
-// ============================================================================
-
-/// Route simplifiée pour les tests (accepte JSON au lieu de Multipart)
 #[cfg(test)]
 pub async fn register_json(
     State(state): State<AppState>,

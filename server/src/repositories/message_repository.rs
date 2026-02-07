@@ -217,7 +217,3 @@ impl MessageRepository for MongoRepo {
         })
     }
 }
-
-#[cfg(test)]
-mod tests {
-}
