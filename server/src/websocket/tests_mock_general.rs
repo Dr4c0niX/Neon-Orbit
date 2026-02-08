@@ -1,5 +1,3 @@
-// /Users/timotheepirot/Desktop/T-JSF-600-PAR_1/server/src/websocket/tests_mock_general.rs
-
 use std::sync::{Arc, Mutex};
 use std::pin::Pin;
 use std::future::Future;
@@ -9,11 +7,6 @@ use chrono::{DateTime, Utc};
 use crate::models::message::{Message, NewMessage, UpdateMessage};
 use crate::repositories::traits::{MessageRepository, DbError};
 
-// ============================================================================
-// MOCK
-// ============================================================================
-
-/// Mock = fausse implémentation pour les tests (pas de vraie BDD)
 #[derive(Clone)]
 pub struct MockMessageRepo {
     pub stored_messages: Arc<Mutex<Vec<Message>>>,
@@ -88,11 +81,9 @@ impl MessageRepository for MockMessageRepo {
                 })
                 .cloned()
                 .collect();
-            
-            // Trie par date décroissante
+
             filtered.sort_by(|a, b| b.created_at.cmp(&a.created_at));
             
-            // Limite les résultats
             filtered.truncate(limit as usize);
             
             Ok(filtered)
@@ -157,10 +148,6 @@ impl MessageRepository for MockMessageRepo {
         })
     }
 }
-
-// ============================================================================
-// TESTS
-// ============================================================================
 
 #[cfg(test)]
 mod tests {
