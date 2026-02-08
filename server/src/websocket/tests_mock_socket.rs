@@ -105,8 +105,8 @@ impl MessageRepository for MockMessageRepoSocket {
                     server_id: Uuid::new_v4(),
                     user_id: Uuid::new_v4(),
                     username: "testuser".to_string(),
-                    content: changes.content,
-                    attachment_urls: vec![],
+                    content: changes.content.unwrap_or_default(),
+                    attachment_urls: changes.attachment_urls.unwrap_or_default(),
                     created_at: Utc::now(),
                     updated_at: Some(Utc::now()),
                 }))
@@ -553,7 +553,8 @@ async fn test_mock_repo_update_message() {
     let repo = MockMessageRepoSocket::new();
     let oid = mongodb::bson::oid::ObjectId::new();
     let changes = UpdateMessage {
-        content: "Updated!".to_string(),
+        content: Some("Updated!".to_string()),
+        attachment_urls: None,
     };
 
     let result = repo.update_message(&oid.to_hex(), changes).await;

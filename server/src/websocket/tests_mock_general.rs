@@ -112,7 +112,9 @@ impl MessageRepository for MockMessageRepo {
                 .iter_mut()
                 .find(|m| m.id.as_ref().map(|oid| oid.to_hex()) == Some(id.clone()))
             {
-                message.content = changes.content;
+                if let Some(content) = changes.content {
+                    message.content = content;
+                }
                 message.updated_at = Some(Utc::now());
                 Ok(Some(message.clone()))
             } else {
@@ -225,7 +227,8 @@ mod tests {
         let message_id = saved.id.as_ref().unwrap().to_hex();
 
         let changes = UpdateMessage {
-            content: "Updated".to_string(),
+            content: Some("Updated".to_string()),
+            attachment_urls: None,
         };
 
         let updated = repo.update_message(&message_id, changes).await.unwrap();
