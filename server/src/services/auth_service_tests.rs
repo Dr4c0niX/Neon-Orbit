@@ -1,4 +1,4 @@
-use crate::models::user::{User, NewUser, RegisterRequest, LoginRequest, UpdateProfileRequest};
+use crate::models::user::{User, NewUser, RegisterRequest, LoginRequest, UpdateProfileChangeset};
 use crate::repositories::traits::{UserRepository, DbError};
 use crate::services::auth_service::AuthServiceImpl;
 use crate::services::traits::{AuthService, AuthError, JwtService, JwtError, Claims};
@@ -80,7 +80,7 @@ impl UserRepository for MockUserRepository {
         Ok(user)
     }
 
-    fn update_profile(&mut self, _user_id: Uuid, _changes: UpdateProfileRequest) -> Result<User, DbError> {
+    fn update_profile(&mut self, _user_id: Uuid, _changes: UpdateProfileChangeset) -> Result<User, DbError> {
     unimplemented!("Not needed for auth tests")
     }
 
@@ -444,7 +444,6 @@ mod edge_cases {
         let mut repo = MockUserRepository::new();
         let jwt = MockJwtService::new();
 
-        // Crée un user
         let hashed_password = hash("correct_password", bcrypt::DEFAULT_COST).unwrap();
         let user = User {
             id: Uuid::new_v4(),
@@ -469,5 +468,56 @@ mod edge_cases {
 
         assert!(result.is_err());
         assert!(matches!(result.unwrap_err(), AuthError::InvalidCredentials));
+    }
+
+    #[test]
+    fn test_register_duplicate_email() {
+        let mut repo = MockUserRepository::new();
+        let jwt = MockJwtService::new();
+
+        let existing_user = User {
+            id: Uuid::new_v4(),
+            username: "existinguser".to_string(),
+            email: "duplicate@example.com".to_string(),
+            password: "hashed_password".to_string(),
+            created_at: Utc::now(),
+            avatar_url: None,
+            biography: None,
+            link_id: None,
+        };
+        repo.add_user(existing_user);
+
+        let mut auth_service = AuthServiceImpl::new(&mut repo, &jwt);
+
+        let request = RegisterRequest {
+            username: "newuser".to_string(),
+            email: "duplicate@example.com".to_string(),
+            password: "password123".to_string(),
+            avatar_url: None,
+            biography: None,
+        };
+
+        let result = auth_service.register(request);
+
+        assert!(result.is_err());
+        assert!(matches!(result.unwrap_err(), AuthError::EmailAlreadyExists));
+    }
+
+    #[test]
+    fn test_register_with_biography() {
+        let mut repo = MockUserRepository::new();
+        let jwt = MockJwtService::new();
+        let mut auth_service = AuthServiceImpl::new(&mut repo, &jwt);
+
+        let request = RegisterRequest {
+            username: "biouser".to_string(),
+            email: "bio@example.com".to_string(),
+            password: "password123".to_string(),
+            avatar_url: None,
+            biography: Some("My biography".to_string()),
+        };
+
+        let result = auth_service.register(request);
+        assert!(result.is_ok());
     }
 }

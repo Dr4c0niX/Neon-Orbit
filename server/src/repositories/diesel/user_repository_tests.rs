@@ -1,4 +1,4 @@
-use crate::models::user::{User, NewUser, UpdateProfileRequest};
+use crate::models::user::{User, NewUser, UpdateProfileChangeset};
 use crate::repositories::traits::{UserRepository, DbError};
 use std::collections::HashMap;
 use uuid::Uuid;
@@ -95,7 +95,7 @@ impl UserRepository for MockUserRepository {
         Ok(user.clone())
     }
 
-    fn update_profile(&mut self, user_id: Uuid, changes: UpdateProfileRequest) -> Result<User, DbError> {
+    fn update_profile(&mut self, user_id: Uuid, changes: UpdateProfileChangeset) -> Result<User, DbError> {
         if self.should_fail {
             return Err(DbError::ConnectionError("Simulated DB error".to_string()));
         }
@@ -321,7 +321,7 @@ mod success_cases {
         
         repo.add_user(user);
 
-        let changes = UpdateProfileRequest {
+        let changes = UpdateProfileChangeset {
             username: None,
             biography: None,
             avatar_url: None,
@@ -550,7 +550,7 @@ mod edge_cases {
         
         repo.add_user(user);
 
-        let changes = UpdateProfileRequest {
+        let changes = UpdateProfileChangeset {
             username: Some("newuser".to_string()),
             biography: Some("New bio".to_string()),
             avatar_url: Some("https://example.com/avatar.png".to_string()),
@@ -585,7 +585,7 @@ mod edge_cases {
         
         repo.add_user(user);
 
-        let changes = UpdateProfileRequest {
+        let changes = UpdateProfileChangeset {
             username: None,
             biography: Some("New bio".to_string()),
             avatar_url: None,

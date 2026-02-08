@@ -84,4 +84,56 @@ mod coverage_tests {
         ).await.unwrap();
         assert_eq!(res.status(), StatusCode::UNAUTHORIZED);
     }
+
+    #[tokio::test]
+    #[serial]
+    async fn test_delete_message_valid_objectid() {
+        setup_env();
+        let app = create_test_router();
+        let jwt = crate::services::jwt_service::JwtServiceImpl::new();
+        let token = jwt.generate_token(Uuid::new_v4(), "testuser").unwrap();
+
+        let res = app.oneshot(
+            Request::builder()
+                .method("DELETE")
+                .uri("/messages/507f1f77bcf86cd799439011")
+                .header(header::AUTHORIZATION, format!("Bearer {}", token))
+                .body(Body::empty())
+                .unwrap()
+        ).await.unwrap();
+
+        assert_eq!(res.status(), StatusCode::OK);
+    }
+
+    #[tokio::test]
+    #[serial]
+    async fn test_delete_message_bad_auth_format() {
+        setup_env();
+        let app = create_test_router();
+        let res = app.oneshot(
+            Request::builder()
+                .method("DELETE")
+                .uri("/messages/507f1f77bcf86cd799439011")
+                .header(header::AUTHORIZATION, "Basic user:pass")
+                .body(Body::empty())
+                .unwrap()
+        ).await.unwrap();
+        assert_eq!(res.status(), StatusCode::UNAUTHORIZED);
+    }
+
+    #[tokio::test]
+    #[serial]
+    async fn test_delete_message_invalid_token() {
+        setup_env();
+        let app = create_test_router();
+        let res = app.oneshot(
+            Request::builder()
+                .method("DELETE")
+                .uri("/messages/507f1f77bcf86cd799439011")
+                .header(header::AUTHORIZATION, "Bearer invalidtoken")
+                .body(Body::empty())
+                .unwrap()
+        ).await.unwrap();
+        assert_eq!(res.status(), StatusCode::UNAUTHORIZED);
+    }
 }

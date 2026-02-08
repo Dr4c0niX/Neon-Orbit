@@ -70,11 +70,12 @@ mod tests {
     #[test]
     fn test_server_error_into_response_coverage() {
         use axum::response::IntoResponse;
-        // Teste les branches du match dans IntoResponse for ServerError
         let errors = vec![
             (ServerError::AlreadyExists, StatusCode::CONFLICT),
             (ServerError::NotFound, StatusCode::NOT_FOUND),
             (ServerError::Unauthorized, StatusCode::UNAUTHORIZED),
+            (ServerError::NotMember, StatusCode::UNAUTHORIZED),
+            (ServerError::AlreadyMember, StatusCode::CONFLICT),
             (ServerError::CannotLeaveAsOwner, StatusCode::UNAUTHORIZED),
             (ServerError::DatabaseError("test".into()), StatusCode::INTERNAL_SERVER_ERROR),
         ];
@@ -82,6 +83,62 @@ mod tests {
         for (err, expected_status) in errors {
             assert_eq!(err.into_response().status(), expected_status);
         }
+    }
+
+    #[tokio::test]
+    #[serial]
+    async fn test_server_auth_invalid_token() {
+        setup_env();
+        let app = create_test_router();
+
+        let res = app.oneshot(
+            Request::builder().method("GET").uri("/servers")
+                .header(header::AUTHORIZATION, "Bearer badtoken")
+                .body(Body::empty()).unwrap()
+        ).await.unwrap();
+        assert_eq!(res.status(), StatusCode::UNAUTHORIZED);
+    }
+
+    #[tokio::test]
+    #[serial]
+    async fn test_update_server_avatar_coverage() {
+        setup_env();
+        let app = create_test_router();
+        let token = get_valid_token().await;
+
+        let boundary = "avatar-boundary";
+        let body_str = format!(
+            "--{0}\r\nContent-Disposition: form-data; name=\"file\"; filename=\"icon.png\"\r\nContent-Type: image/png\r\n\r\nfake-data\r\n--{0}--\r\n",
+            boundary
+        );
+
+        let res = app.oneshot(
+            Request::builder().method("PUT").uri(format!("/servers/{}/avatar", Uuid::new_v4()))
+                .header(header::AUTHORIZATION, format!("Bearer {}", token))
+                .header(header::CONTENT_TYPE, format!("multipart/form-data; boundary={}", boundary))
+                .body(Body::from(body_str)).unwrap()
+        ).await.unwrap();
+
+        assert!(res.status().is_client_error() || res.status().is_server_error());
+    }
+
+    #[tokio::test]
+    #[serial]
+    async fn test_transfer_ownership_valid_body_db_error() {
+        setup_env();
+        let app = create_test_router();
+        let token = get_valid_token().await;
+        let new_owner = Uuid::new_v4();
+        let body = json!({ "new_owner_id": new_owner.to_string() });
+
+        let res = app.oneshot(
+            Request::builder().method("POST").uri(format!("/servers/{}/transfer", Uuid::new_v4()))
+                .header(header::AUTHORIZATION, format!("Bearer {}", token))
+                .header(header::CONTENT_TYPE, "application/json")
+                .body(Body::from(body.to_string())).unwrap()
+        ).await.unwrap();
+
+        assert_eq!(res.status(), StatusCode::INTERNAL_SERVER_ERROR);
     }
 
     // ========================================================================

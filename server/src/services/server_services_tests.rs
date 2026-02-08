@@ -839,3 +839,326 @@ mod edge_cases {
         assert_eq!(server.name, "New Name");
     }
 }
+
+#[cfg(test)]
+mod kick_member_tests {
+    use super::*;
+
+    #[test]
+    fn test_kick_member_as_owner() {
+        let mut server_repo = MockServerRepository::new();
+        let mut member_repo = MockMemberRepository::new();
+
+        let owner_id = Uuid::new_v4();
+        let target_id = Uuid::new_v4();
+        let server_id = Uuid::new_v4();
+
+        server_repo.add_server(Server {
+            id: server_id,
+            name: "Server".to_string(),
+            icon_url: None,
+            owner_id,
+        });
+
+        member_repo.add_member(Member {
+            server_id,
+            user_id: owner_id,
+            role: 2,
+            joined_date: Utc::now(),
+        });
+
+        member_repo.add_member(Member {
+            server_id,
+            user_id: target_id,
+            role: 0,
+            joined_date: Utc::now(),
+        });
+
+        let mut service = ServerServiceImpl::new(&mut server_repo, &mut member_repo);
+        let result = service.kick_member(server_id, owner_id, target_id);
+
+        assert!(result.is_ok());
+    }
+
+    #[test]
+    fn test_kick_member_as_admin() {
+        let mut server_repo = MockServerRepository::new();
+        let mut member_repo = MockMemberRepository::new();
+
+        let admin_id = Uuid::new_v4();
+        let target_id = Uuid::new_v4();
+        let server_id = Uuid::new_v4();
+
+        member_repo.add_member(Member {
+            server_id,
+            user_id: admin_id,
+            role: 1,
+            joined_date: Utc::now(),
+        });
+
+        member_repo.add_member(Member {
+            server_id,
+            user_id: target_id,
+            role: 0,
+            joined_date: Utc::now(),
+        });
+
+        let mut service = ServerServiceImpl::new(&mut server_repo, &mut member_repo);
+        let result = service.kick_member(server_id, admin_id, target_id);
+
+        assert!(result.is_ok());
+    }
+
+    #[test]
+    fn test_kick_member_self_not_allowed() {
+        let mut server_repo = MockServerRepository::new();
+        let mut member_repo = MockMemberRepository::new();
+
+        let user_id = Uuid::new_v4();
+        let server_id = Uuid::new_v4();
+
+        let mut service = ServerServiceImpl::new(&mut server_repo, &mut member_repo);
+        let result = service.kick_member(server_id, user_id, user_id);
+
+        assert!(result.is_err());
+        assert!(matches!(result.unwrap_err(), ServerError::Unauthorized));
+    }
+
+    #[test]
+    fn test_kick_member_as_regular_member_unauthorized() {
+        let mut server_repo = MockServerRepository::new();
+        let mut member_repo = MockMemberRepository::new();
+
+        let member_id = Uuid::new_v4();
+        let target_id = Uuid::new_v4();
+        let server_id = Uuid::new_v4();
+
+        member_repo.add_member(Member {
+            server_id,
+            user_id: member_id,
+            role: 0,
+            joined_date: Utc::now(),
+        });
+
+        member_repo.add_member(Member {
+            server_id,
+            user_id: target_id,
+            role: 0,
+            joined_date: Utc::now(),
+        });
+
+        let mut service = ServerServiceImpl::new(&mut server_repo, &mut member_repo);
+        let result = service.kick_member(server_id, member_id, target_id);
+
+        assert!(result.is_err());
+        assert!(matches!(result.unwrap_err(), ServerError::Unauthorized));
+    }
+
+    #[test]
+    fn test_kick_member_higher_role_unauthorized() {
+        let mut server_repo = MockServerRepository::new();
+        let mut member_repo = MockMemberRepository::new();
+
+        let admin_id = Uuid::new_v4();
+        let owner_id = Uuid::new_v4();
+        let server_id = Uuid::new_v4();
+
+        member_repo.add_member(Member {
+            server_id,
+            user_id: admin_id,
+            role: 1,
+            joined_date: Utc::now(),
+        });
+
+        member_repo.add_member(Member {
+            server_id,
+            user_id: owner_id,
+            role: 2,
+            joined_date: Utc::now(),
+        });
+
+        let mut service = ServerServiceImpl::new(&mut server_repo, &mut member_repo);
+        let result = service.kick_member(server_id, admin_id, owner_id);
+
+        assert!(result.is_err());
+        assert!(matches!(result.unwrap_err(), ServerError::Unauthorized));
+    }
+
+    #[test]
+    fn test_kick_member_actor_not_member() {
+        let mut server_repo = MockServerRepository::new();
+        let mut member_repo = MockMemberRepository::new();
+
+        let actor_id = Uuid::new_v4();
+        let target_id = Uuid::new_v4();
+        let server_id = Uuid::new_v4();
+
+        let mut service = ServerServiceImpl::new(&mut server_repo, &mut member_repo);
+        let result = service.kick_member(server_id, actor_id, target_id);
+
+        assert!(result.is_err());
+        assert!(matches!(result.unwrap_err(), ServerError::NotMember));
+    }
+
+    #[test]
+    fn test_kick_member_target_not_found() {
+        let mut server_repo = MockServerRepository::new();
+        let mut member_repo = MockMemberRepository::new();
+
+        let admin_id = Uuid::new_v4();
+        let target_id = Uuid::new_v4();
+        let server_id = Uuid::new_v4();
+
+        member_repo.add_member(Member {
+            server_id,
+            user_id: admin_id,
+            role: 2,
+            joined_date: Utc::now(),
+        });
+
+        let mut service = ServerServiceImpl::new(&mut server_repo, &mut member_repo);
+        let result = service.kick_member(server_id, admin_id, target_id);
+
+        assert!(result.is_err());
+        assert!(matches!(result.unwrap_err(), ServerError::NotFound));
+    }
+
+    #[test]
+    fn test_kick_member_equal_role_unauthorized() {
+        let mut server_repo = MockServerRepository::new();
+        let mut member_repo = MockMemberRepository::new();
+
+        let admin1 = Uuid::new_v4();
+        let admin2 = Uuid::new_v4();
+        let server_id = Uuid::new_v4();
+
+        member_repo.add_member(Member {
+            server_id,
+            user_id: admin1,
+            role: 1,
+            joined_date: Utc::now(),
+        });
+
+        member_repo.add_member(Member {
+            server_id,
+            user_id: admin2,
+            role: 1,
+            joined_date: Utc::now(),
+        });
+
+        let mut service = ServerServiceImpl::new(&mut server_repo, &mut member_repo);
+        let result = service.kick_member(server_id, admin1, admin2);
+
+        assert!(result.is_err());
+        assert!(matches!(result.unwrap_err(), ServerError::Unauthorized));
+    }
+}
+
+#[cfg(test)]
+mod transfer_ownership_tests {
+    use super::*;
+
+    #[test]
+    fn test_transfer_ownership_success() {
+        let mut server_repo = MockServerRepository::new();
+        let mut member_repo = MockMemberRepository::new();
+
+        let owner_id = Uuid::new_v4();
+        let new_owner_id = Uuid::new_v4();
+        let server_id = Uuid::new_v4();
+
+        server_repo.add_server(Server {
+            id: server_id,
+            name: "Server".to_string(),
+            icon_url: None,
+            owner_id,
+        });
+
+        member_repo.add_member(Member {
+            server_id,
+            user_id: owner_id,
+            role: 2,
+            joined_date: Utc::now(),
+        });
+
+        member_repo.add_member(Member {
+            server_id,
+            user_id: new_owner_id,
+            role: 0,
+            joined_date: Utc::now(),
+        });
+
+        let mut service = ServerServiceImpl::new(&mut server_repo, &mut member_repo);
+        let result = service.transfer_ownership(server_id, owner_id, new_owner_id);
+
+        assert!(result.is_ok());
+        let server = result.unwrap();
+        assert_eq!(server.owner_id, new_owner_id);
+    }
+
+    #[test]
+    fn test_transfer_ownership_not_owner() {
+        let mut server_repo = MockServerRepository::new();
+        let mut member_repo = MockMemberRepository::new();
+
+        let owner_id = Uuid::new_v4();
+        let non_owner_id = Uuid::new_v4();
+        let new_owner_id = Uuid::new_v4();
+        let server_id = Uuid::new_v4();
+
+        server_repo.add_server(Server {
+            id: server_id,
+            name: "Server".to_string(),
+            icon_url: None,
+            owner_id,
+        });
+
+        let mut service = ServerServiceImpl::new(&mut server_repo, &mut member_repo);
+        let result = service.transfer_ownership(server_id, non_owner_id, new_owner_id);
+
+        assert!(result.is_err());
+        assert!(matches!(result.unwrap_err(), ServerError::Unauthorized));
+    }
+
+    #[test]
+    fn test_transfer_ownership_server_not_found() {
+        let mut server_repo = MockServerRepository::new();
+        let mut member_repo = MockMemberRepository::new();
+
+        let mut service = ServerServiceImpl::new(&mut server_repo, &mut member_repo);
+        let result = service.transfer_ownership(Uuid::new_v4(), Uuid::new_v4(), Uuid::new_v4());
+
+        assert!(result.is_err());
+        assert!(matches!(result.unwrap_err(), ServerError::NotFound));
+    }
+
+    #[test]
+    fn test_transfer_ownership_new_owner_not_member() {
+        let mut server_repo = MockServerRepository::new();
+        let mut member_repo = MockMemberRepository::new();
+
+        let owner_id = Uuid::new_v4();
+        let new_owner_id = Uuid::new_v4();
+        let server_id = Uuid::new_v4();
+
+        server_repo.add_server(Server {
+            id: server_id,
+            name: "Server".to_string(),
+            icon_url: None,
+            owner_id,
+        });
+
+        member_repo.add_member(Member {
+            server_id,
+            user_id: owner_id,
+            role: 2,
+            joined_date: Utc::now(),
+        });
+
+        let mut service = ServerServiceImpl::new(&mut server_repo, &mut member_repo);
+        let result = service.transfer_ownership(server_id, owner_id, new_owner_id);
+
+        assert!(result.is_err());
+        assert!(matches!(result.unwrap_err(), ServerError::NotMember));
+    }
+}

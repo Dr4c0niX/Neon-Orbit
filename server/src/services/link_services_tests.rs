@@ -680,7 +680,6 @@ mod edge_cases {
         let server_id = Uuid::new_v4();
         let user_id = Uuid::new_v4();
 
-        // Lien existe mais serveur n'existe pas
         let link = Link {
             id: Uuid::new_v4(),
             server_id,
@@ -694,5 +693,264 @@ mod edge_cases {
 
         assert!(result.is_err());
         assert!(matches!(result.unwrap_err(), LinkServiceError::ServerNotFound));
+    }
+
+    #[test]
+    fn test_get_link_by_id_as_admin() {
+        let mut link_repo = MockLinkRepository::new();
+        let mut member_repo = MockMemberRepository::new();
+        let mut server_repo = MockServerRepository::new();
+
+        let server_id = Uuid::new_v4();
+        let user_id = Uuid::new_v4();
+        let link_id = Uuid::new_v4();
+
+        member_repo.add_member(Member {
+            server_id,
+            user_id,
+            role: 1,
+            joined_date: Utc::now(),
+        });
+
+        link_repo.add_link(Link {
+            id: link_id,
+            server_id,
+            code: "TESTCODE".to_string(),
+        });
+
+        let mut service = LinkService::new(&mut link_repo, &mut member_repo, &mut server_repo);
+        let result = service.get_link_by_id(link_id, user_id);
+
+        assert!(result.is_ok());
+        let link = result.unwrap();
+        assert!(link.is_some());
+        assert_eq!(link.unwrap().code, "TESTCODE");
+    }
+
+    #[test]
+    fn test_get_link_by_id_not_found() {
+        let mut link_repo = MockLinkRepository::new();
+        let mut member_repo = MockMemberRepository::new();
+        let mut server_repo = MockServerRepository::new();
+
+        let user_id = Uuid::new_v4();
+
+        let mut service = LinkService::new(&mut link_repo, &mut member_repo, &mut server_repo);
+        let result = service.get_link_by_id(Uuid::new_v4(), user_id);
+
+        assert!(result.is_ok());
+        assert!(result.unwrap().is_none());
+    }
+
+    #[test]
+    fn test_get_link_by_id_unauthorized_member() {
+        let mut link_repo = MockLinkRepository::new();
+        let mut member_repo = MockMemberRepository::new();
+        let mut server_repo = MockServerRepository::new();
+
+        let server_id = Uuid::new_v4();
+        let user_id = Uuid::new_v4();
+        let link_id = Uuid::new_v4();
+
+        member_repo.add_member(Member {
+            server_id,
+            user_id,
+            role: 0,
+            joined_date: Utc::now(),
+        });
+
+        link_repo.add_link(Link {
+            id: link_id,
+            server_id,
+            code: "TESTCODE".to_string(),
+        });
+
+        let mut service = LinkService::new(&mut link_repo, &mut member_repo, &mut server_repo);
+        let result = service.get_link_by_id(link_id, user_id);
+
+        assert!(result.is_err());
+        assert!(matches!(result.unwrap_err(), LinkServiceError::Unauthorized));
+    }
+
+    #[test]
+    fn test_get_link_by_id_not_member() {
+        let mut link_repo = MockLinkRepository::new();
+        let mut member_repo = MockMemberRepository::new();
+        let mut server_repo = MockServerRepository::new();
+
+        let server_id = Uuid::new_v4();
+        let user_id = Uuid::new_v4();
+        let link_id = Uuid::new_v4();
+
+        link_repo.add_link(Link {
+            id: link_id,
+            server_id,
+            code: "TESTCODE".to_string(),
+        });
+
+        let mut service = LinkService::new(&mut link_repo, &mut member_repo, &mut server_repo);
+        let result = service.get_link_by_id(link_id, user_id);
+
+        assert!(result.is_err());
+        assert!(matches!(result.unwrap_err(), LinkServiceError::NotMember));
+    }
+
+    #[test]
+    fn test_update_link_not_found() {
+        let mut link_repo = MockLinkRepository::new();
+        let mut member_repo = MockMemberRepository::new();
+        let mut server_repo = MockServerRepository::new();
+
+        let user_id = Uuid::new_v4();
+
+        let mut service = LinkService::new(&mut link_repo, &mut member_repo, &mut server_repo);
+        let result = service.update_link(Uuid::new_v4(), user_id);
+
+        assert!(result.is_err());
+        assert!(matches!(result.unwrap_err(), LinkServiceError::NotFound));
+    }
+
+    #[test]
+    fn test_update_link_not_member() {
+        let mut link_repo = MockLinkRepository::new();
+        let mut member_repo = MockMemberRepository::new();
+        let mut server_repo = MockServerRepository::new();
+
+        let server_id = Uuid::new_v4();
+        let user_id = Uuid::new_v4();
+        let link_id = Uuid::new_v4();
+
+        link_repo.add_link(Link {
+            id: link_id,
+            server_id,
+            code: "CODE".to_string(),
+        });
+
+        let mut service = LinkService::new(&mut link_repo, &mut member_repo, &mut server_repo);
+        let result = service.update_link(link_id, user_id);
+
+        assert!(result.is_err());
+        assert!(matches!(result.unwrap_err(), LinkServiceError::NotMember));
+    }
+
+    #[test]
+    fn test_update_link_unauthorized() {
+        let mut link_repo = MockLinkRepository::new();
+        let mut member_repo = MockMemberRepository::new();
+        let mut server_repo = MockServerRepository::new();
+
+        let server_id = Uuid::new_v4();
+        let user_id = Uuid::new_v4();
+        let link_id = Uuid::new_v4();
+
+        member_repo.add_member(Member {
+            server_id,
+            user_id,
+            role: 0,
+            joined_date: Utc::now(),
+        });
+
+        link_repo.add_link(Link {
+            id: link_id,
+            server_id,
+            code: "CODE".to_string(),
+        });
+
+        let mut service = LinkService::new(&mut link_repo, &mut member_repo, &mut server_repo);
+        let result = service.update_link(link_id, user_id);
+
+        assert!(result.is_err());
+        assert!(matches!(result.unwrap_err(), LinkServiceError::Unauthorized));
+    }
+
+    #[test]
+    fn test_delete_link_not_member() {
+        let mut link_repo = MockLinkRepository::new();
+        let mut member_repo = MockMemberRepository::new();
+        let mut server_repo = MockServerRepository::new();
+
+        let server_id = Uuid::new_v4();
+        let user_id = Uuid::new_v4();
+        let link_id = Uuid::new_v4();
+
+        link_repo.add_link(Link {
+            id: link_id,
+            server_id,
+            code: "CODE".to_string(),
+        });
+
+        let mut service = LinkService::new(&mut link_repo, &mut member_repo, &mut server_repo);
+        let result = service.delete_link(link_id, user_id);
+
+        assert!(result.is_err());
+        assert!(matches!(result.unwrap_err(), LinkServiceError::NotMember));
+    }
+
+    #[test]
+    fn test_delete_link_unauthorized() {
+        let mut link_repo = MockLinkRepository::new();
+        let mut member_repo = MockMemberRepository::new();
+        let mut server_repo = MockServerRepository::new();
+
+        let server_id = Uuid::new_v4();
+        let user_id = Uuid::new_v4();
+        let link_id = Uuid::new_v4();
+
+        member_repo.add_member(Member {
+            server_id,
+            user_id,
+            role: 0,
+            joined_date: Utc::now(),
+        });
+
+        link_repo.add_link(Link {
+            id: link_id,
+            server_id,
+            code: "CODE".to_string(),
+        });
+
+        let mut service = LinkService::new(&mut link_repo, &mut member_repo, &mut server_repo);
+        let result = service.delete_link(link_id, user_id);
+
+        assert!(result.is_err());
+        assert!(matches!(result.unwrap_err(), LinkServiceError::Unauthorized));
+    }
+
+    #[test]
+    fn test_create_link_db_error() {
+        let mut link_repo = MockLinkRepository::new();
+        link_repo.simulate_failure();
+        let mut member_repo = MockMemberRepository::new();
+        let mut server_repo = MockServerRepository::new();
+
+        let server_id = Uuid::new_v4();
+        let user_id = Uuid::new_v4();
+
+        member_repo.add_member(Member {
+            server_id,
+            user_id,
+            role: 2,
+            joined_date: Utc::now(),
+        });
+
+        let mut service = LinkService::new(&mut link_repo, &mut member_repo, &mut server_repo);
+        let result = service.create_link(server_id, user_id);
+
+        assert!(result.is_err());
+    }
+
+    #[test]
+    fn test_link_service_error_from_db_error() {
+        let err: LinkServiceError = DbError::NotFound.into();
+        assert!(matches!(err, LinkServiceError::NotFound));
+
+        let err2: LinkServiceError = DbError::AlreadyExists.into();
+        assert!(matches!(err2, LinkServiceError::AlreadyExists));
+
+        let err3: LinkServiceError = DbError::ConnectionError("test".into()).into();
+        assert!(matches!(err3, LinkServiceError::ConnectionError(_)));
+
+        let err4: LinkServiceError = DbError::DeleteError("test".into()).into();
+        assert!(matches!(err4, LinkServiceError::DatabaseError(_)));
     }
 }

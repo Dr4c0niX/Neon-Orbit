@@ -8,3 +8,5 @@ pub mod state;
 mod tests_mock_socket;
 #[cfg(test)]
 mod tests_mock_general;
+#[cfg(test)]
+mod messages_tests;

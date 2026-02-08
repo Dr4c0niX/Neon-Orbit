@@ -31,6 +31,7 @@ mod tests {
         let state = create_test_app_state();
         Router::new()
             .route("/servers/:server_id/links", post(create_link_handler).get(list_links_handler))
+            .route("/links/:id/code", get(get_link_code_handler))
             .route("/links/:id", get(get_link_handler).patch(update_link_handler).delete(delete_link_handler))
             .route("/join", post(join_with_code_handler))
             .with_state(state)
@@ -123,5 +124,39 @@ mod tests {
         ).await.unwrap();
 
         assert_eq!(res.status(), StatusCode::INTERNAL_SERVER_ERROR);
+    }
+
+    #[tokio::test]
+    #[serial]
+    async fn test_get_link_code_handler_coverage() {
+        setup_env();
+        let app = create_test_router();
+        let token = get_valid_token().await;
+        let lid = Uuid::new_v4();
+
+        let res = app.oneshot(
+            Request::builder().method("GET").uri(format!("/links/{}/code", lid))
+                .header(header::AUTHORIZATION, format!("Bearer {}", token))
+                .body(Body::empty()).unwrap()
+        ).await.unwrap();
+
+        assert_eq!(res.status(), StatusCode::INTERNAL_SERVER_ERROR);
+    }
+
+    #[tokio::test]
+    #[serial]
+    async fn test_join_with_code_missing_body() {
+        setup_env();
+        let app = create_test_router();
+        let token = get_valid_token().await;
+
+        let res = app.oneshot(
+            Request::builder().method("POST").uri("/join")
+                .header(header::AUTHORIZATION, format!("Bearer {}", token))
+                .header(header::CONTENT_TYPE, "application/json")
+                .body(Body::from("{}")).unwrap()
+        ).await.unwrap();
+
+        assert!(res.status().is_client_error() || res.status().is_server_error());
     }
 }

@@ -136,7 +136,7 @@ mod tests {
     #[test]
     fn test_channel_error_responses() {
         use axum::response::IntoResponse;
-        
+
         let err_nf = crate::services::traits::ChannelError::NotFound;
         let res_nf = err_nf.into_response();
         assert_eq!(res_nf.status(), StatusCode::NOT_FOUND);
@@ -144,5 +144,26 @@ mod tests {
         let err_un = crate::services::traits::ChannelError::Unauthorized;
         let res_un = err_un.into_response();
         assert_eq!(res_un.status(), StatusCode::UNAUTHORIZED);
+
+        let err_db = crate::services::traits::ChannelError::DatabaseError("test".into());
+        let res_db = err_db.into_response();
+        assert_eq!(res_db.status(), StatusCode::INTERNAL_SERVER_ERROR);
+    }
+
+    #[tokio::test]
+    #[serial]
+    async fn test_create_channel_missing_body() {
+        setup_env();
+        let app = create_test_router();
+        let token = get_valid_token().await;
+
+        let res = app.oneshot(
+            Request::builder().method("POST").uri(format!("/servers/{}/channels", Uuid::new_v4()))
+                .header(header::AUTHORIZATION, format!("Bearer {}", token))
+                .header(header::CONTENT_TYPE, "application/json")
+                .body(Body::from("{}")).unwrap()
+        ).await.unwrap();
+
+        assert!(res.status().is_client_error() || res.status().is_server_error());
     }
 }
