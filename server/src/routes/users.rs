@@ -1,5 +1,5 @@
 use axum::{
-    extract::{State, Multipart},
+    extract::{State, Multipart, Path},
     http::{StatusCode, HeaderMap},
     response::IntoResponse,
     Json,
@@ -240,5 +240,28 @@ pub async fn update_profile(
                 "error": "Failed to update profile"
             }))
         ).into_response(),
+    }
+}
+
+pub async fn get_user(
+    State(state): State<AppState>,
+    Path(user_id): Path<Uuid>,
+) -> impl IntoResponse {
+    let mut conn = match state.db.get() {
+        Ok(c) => c,
+        Err(_) => return (StatusCode::INTERNAL_SERVER_ERROR, "Database connection error").into_response(),
+    };
+    let mut conn2 = match state.db.get() {
+        Ok(c) => c,
+        Err(_) => return (StatusCode::INTERNAL_SERVER_ERROR, "Database connection error").into_response(),
+    };
+    
+    let mut repo = DieselUserRepository::new(&mut conn);
+    let mut link_repo = DieselLinkRepository::new(&mut conn2);
+    let mut service = UserServiceImpl::new(&mut repo, &mut link_repo);
+
+    match service.get_user_profile(user_id) {
+        Ok(user) => (StatusCode::OK, Json(user)).into_response(),
+        Err(_) => (StatusCode::NOT_FOUND, "User not found").into_response(),
     }
 }

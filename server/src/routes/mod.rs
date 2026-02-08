@@ -34,6 +34,7 @@ pub fn create_router(ws_state: SharedState, app_state: AppState) -> Router {
         .route("/auth/login", post(auth::login))
         .route("/auth/logout", post(auth::logout))
         .route("/me", get(users::get_me))
+        .route("/users/:id", get(users::get_user))
         .route("/users/avatar", post(users::update_avatar))
         .route("/users/profile", patch(users::update_profile))
         .with_state(app_state.clone());
