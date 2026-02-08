@@ -9,17 +9,14 @@ mod tests {
     use tower::ServiceExt;
     use serde_json::json;
     use uuid::Uuid;
-    use serial_test::serial;
-
     use crate::routes::channels::*;
     use crate::tests_utils::create_test_app_state;
     use crate::services::traits::JwtService;
     use crate::services::jwt_service::JwtServiceImpl;
 
-
     fn setup_env() {
         unsafe {
-            std::env::set_var("JWT_SECRET", "test_secret_channels_123");
+            std::env::set_var("JWT_SECRET", "test_secret_shared");
         }
     }
 
@@ -39,7 +36,6 @@ mod tests {
 
 
     #[tokio::test]
-    #[serial]
     async fn test_auth_extractor_failures() {
         setup_env();
         let app = create_test_router();
@@ -67,7 +63,6 @@ mod tests {
 
 
     #[tokio::test]
-    #[serial]
     async fn test_create_channel_coverage() {
         setup_env();
         let app = create_test_router();
@@ -85,7 +80,6 @@ mod tests {
     }
 
     #[tokio::test]
-    #[serial]
     async fn test_list_channels_coverage() {
         setup_env();
         let app = create_test_router();
@@ -101,7 +95,6 @@ mod tests {
     }
 
     #[tokio::test]
-    #[serial]
     async fn test_get_update_delete_coverage() {
         setup_env();
         let app = create_test_router();
@@ -151,7 +144,6 @@ mod tests {
     }
 
     #[tokio::test]
-    #[serial]
     async fn test_create_channel_missing_body() {
         setup_env();
         let app = create_test_router();

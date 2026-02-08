@@ -8,7 +8,6 @@ mod tests {
     };
     use tower::ServiceExt;
     use serde_json::json;
-    use serial_test::serial;
 
     use crate::routes::auth::{register_json, login, logout};
     use crate::tests_utils::create_test_app_state;
@@ -28,7 +27,6 @@ mod tests {
         use super::*;
 
         #[tokio::test]
-        #[serial]
         async fn test_register_route_responds() {
             let app = create_test_router();
 
@@ -55,7 +53,6 @@ mod tests {
         }
 
         #[tokio::test]
-        #[serial]
         async fn test_login_route_responds() {
             let app = create_test_router();
 
@@ -80,7 +77,6 @@ mod tests {
         }
 
         #[tokio::test]
-        #[serial]
         async fn test_logout_route_responds() {
             let app = create_test_router();
 
@@ -105,7 +101,6 @@ mod tests {
         use super::*;
 
         #[tokio::test]
-        #[serial]
         async fn test_logout_missing_authorization_header() {
             let app = create_test_router();
 
@@ -124,7 +119,6 @@ mod tests {
         }
 
         #[tokio::test]
-        #[serial]
         async fn test_logout_invalid_authorization_format() {
             let app = create_test_router();
 
@@ -144,7 +138,6 @@ mod tests {
         }
 
         #[tokio::test]
-        #[serial]
         async fn test_register_with_invalid_json() {
             let app = create_test_router();
 
@@ -174,7 +167,6 @@ mod tests {
         use super::*;
 
         #[tokio::test]
-        #[serial]
         async fn test_register_with_empty_fields() {
             let app = create_test_router();
 
@@ -203,7 +195,6 @@ mod tests {
         }
 
         #[tokio::test]
-        #[serial]
         async fn test_register_with_special_characters() {
             let app = create_test_router();
 
@@ -229,7 +220,6 @@ mod tests {
         }
 
         #[tokio::test]
-        #[serial]
         async fn test_logout_with_empty_token() {
             let app = create_test_router();
 
@@ -254,7 +244,6 @@ mod other_tests {
     use super::*;
 
     #[tokio::test]
-    #[serial]
     async fn test_register_multipart_coverage() {
         let app = Router::new()
             .route("/register-multi", post(crate::routes::auth::register))
@@ -279,7 +268,6 @@ mod other_tests {
     }
 
     #[tokio::test]
-    #[serial]
     async fn test_register_with_file_upload_coverage() {
         let app = Router::new()
             .route("/register-multi", post(crate::routes::auth::register))
@@ -314,7 +302,6 @@ mod other_tests {
     }
 
     #[tokio::test]
-    #[serial]
     async fn test_register_with_biography_coverage() {
         let app = create_test_router();
 
@@ -342,7 +329,6 @@ mod other_tests {
     }
 
     #[tokio::test]
-    #[serial]
     async fn test_register_with_avatar_url_coverage() {
         let app = create_test_router();
 
@@ -370,7 +356,6 @@ mod other_tests {
     }
 
     #[tokio::test]
-    #[serial]
     async fn test_login_all_error_branches_coverage() {
         let app = create_test_router();
 
@@ -416,7 +401,158 @@ mod other_tests {
     }
 
     #[tokio::test]
-    #[serial]
+    async fn test_register_multipart_with_biography() {
+        let app = Router::new()
+            .route("/register-multi", post(crate::routes::auth::register))
+            .with_state(create_test_app_state());
+
+        let multipart_body = "------WebKitFormBoundary\r\n\
+            Content-Disposition: form-data; name=\"username\"\r\n\r\ntest\r\n\
+            ------WebKitFormBoundary\r\n\
+            Content-Disposition: form-data; name=\"email\"\r\n\r\ntest@test.com\r\n\
+            ------WebKitFormBoundary\r\n\
+            Content-Disposition: form-data; name=\"password\"\r\n\r\npass123\r\n\
+            ------WebKitFormBoundary\r\n\
+            Content-Disposition: form-data; name=\"biography\"\r\n\r\nMy bio text\r\n\
+            ------WebKitFormBoundary--";
+
+        let response = app
+            .oneshot(
+                Request::builder()
+                    .method("POST")
+                    .uri("/register-multi")
+                    .header(header::CONTENT_TYPE, "multipart/form-data; boundary=----WebKitFormBoundary")
+                    .body(Body::from(multipart_body))
+                    .unwrap()
+            )
+            .await
+            .unwrap();
+
+        assert!(response.status().is_client_error() || response.status().is_server_error());
+    }
+
+    #[tokio::test]
+    async fn test_register_multipart_missing_fields() {
+        let app = Router::new()
+            .route("/register-multi", post(crate::routes::auth::register))
+            .with_state(create_test_app_state());
+
+        let multipart_body = "------WebKitFormBoundary\r\n\
+            Content-Disposition: form-data; name=\"username\"\r\n\r\ntest\r\n\
+            ------WebKitFormBoundary--";
+
+        let response = app
+            .oneshot(
+                Request::builder()
+                    .method("POST")
+                    .uri("/register-multi")
+                    .header(header::CONTENT_TYPE, "multipart/form-data; boundary=----WebKitFormBoundary")
+                    .body(Body::from(multipart_body))
+                    .unwrap()
+            )
+            .await
+            .unwrap();
+
+        assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+    }
+
+    #[tokio::test]
+    async fn test_register_multipart_with_gif_image() {
+        let app = Router::new()
+            .route("/register-multi", post(crate::routes::auth::register))
+            .with_state(create_test_app_state());
+
+        let multipart_body = "------WebKitFormBoundary\r\n\
+            Content-Disposition: form-data; name=\"username\"\r\n\r\ntest\r\n\
+            ------WebKitFormBoundary\r\n\
+            Content-Disposition: form-data; name=\"email\"\r\n\r\ntest@test.com\r\n\
+            ------WebKitFormBoundary\r\n\
+            Content-Disposition: form-data; name=\"password\"\r\n\r\npass123\r\n\
+            ------WebKitFormBoundary\r\n\
+            Content-Disposition: form-data; name=\"file\"; filename=\"avatar.gif\"\r\n\
+            Content-Type: image/gif\r\n\r\nfakedata\r\n\
+            ------WebKitFormBoundary--";
+
+        let response = app
+            .oneshot(
+                Request::builder()
+                    .method("POST")
+                    .uri("/register-multi")
+                    .header(header::CONTENT_TYPE, "multipart/form-data; boundary=----WebKitFormBoundary")
+                    .body(Body::from(multipart_body))
+                    .unwrap()
+            )
+            .await
+            .unwrap();
+
+        assert!(response.status().is_client_error() || response.status().is_server_error());
+    }
+
+    #[tokio::test]
+    async fn test_register_multipart_with_webp_image() {
+        let app = Router::new()
+            .route("/register-multi", post(crate::routes::auth::register))
+            .with_state(create_test_app_state());
+
+        let multipart_body = "------WebKitFormBoundary\r\n\
+            Content-Disposition: form-data; name=\"username\"\r\n\r\ntest\r\n\
+            ------WebKitFormBoundary\r\n\
+            Content-Disposition: form-data; name=\"email\"\r\n\r\ntest@test.com\r\n\
+            ------WebKitFormBoundary\r\n\
+            Content-Disposition: form-data; name=\"password\"\r\n\r\npass123\r\n\
+            ------WebKitFormBoundary\r\n\
+            Content-Disposition: form-data; name=\"file\"; filename=\"avatar.webp\"\r\n\
+            Content-Type: image/webp\r\n\r\nfakedata\r\n\
+            ------WebKitFormBoundary--";
+
+        let response = app
+            .oneshot(
+                Request::builder()
+                    .method("POST")
+                    .uri("/register-multi")
+                    .header(header::CONTENT_TYPE, "multipart/form-data; boundary=----WebKitFormBoundary")
+                    .body(Body::from(multipart_body))
+                    .unwrap()
+            )
+            .await
+            .unwrap();
+
+        assert!(response.status().is_client_error() || response.status().is_server_error());
+    }
+
+    #[tokio::test]
+    async fn test_register_multipart_with_jpeg_image() {
+        let app = Router::new()
+            .route("/register-multi", post(crate::routes::auth::register))
+            .with_state(create_test_app_state());
+
+        let multipart_body = "------WebKitFormBoundary\r\n\
+            Content-Disposition: form-data; name=\"username\"\r\n\r\ntest\r\n\
+            ------WebKitFormBoundary\r\n\
+            Content-Disposition: form-data; name=\"email\"\r\n\r\ntest@test.com\r\n\
+            ------WebKitFormBoundary\r\n\
+            Content-Disposition: form-data; name=\"password\"\r\n\r\npass123\r\n\
+            ------WebKitFormBoundary\r\n\
+            Content-Disposition: form-data; name=\"file\"; filename=\"avatar.jpg\"\r\n\
+            Content-Type: image/jpeg\r\n\r\nfakedata\r\n\
+            ------WebKitFormBoundary--";
+
+        let response = app
+            .oneshot(
+                Request::builder()
+                    .method("POST")
+                    .uri("/register-multi")
+                    .header(header::CONTENT_TYPE, "multipart/form-data; boundary=----WebKitFormBoundary")
+                    .body(Body::from(multipart_body))
+                    .unwrap()
+            )
+            .await
+            .unwrap();
+
+        assert!(response.status().is_client_error() || response.status().is_server_error());
+    }
+
+    #[tokio::test]
     async fn test_logout_all_branches_coverage() {
         let app = create_test_router();
 

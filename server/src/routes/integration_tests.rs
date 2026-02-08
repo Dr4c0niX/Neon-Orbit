@@ -9,7 +9,6 @@ mod tests {
     use serde_json::json;
     use uuid::Uuid;
     use std::sync::Arc;
-    use serial_test::serial;
 
     use crate::routes::create_router;
     use crate::tests_utils::create_test_app_state;
@@ -30,7 +29,7 @@ mod tests {
     }
 
     fn setup_env() {
-        unsafe { std::env::set_var("JWT_SECRET", "master_integration_secret"); }
+        unsafe { std::env::set_var("JWT_SECRET", "test_secret_shared"); }
     }
 
     async fn get_app() -> Router {
@@ -41,7 +40,6 @@ mod tests {
     }
 
    #[tokio::test]
-    #[serial]
     async fn test_full_user_journey_coverage() {
         let app = get_app().await;
         let user_id = Uuid::new_v4();

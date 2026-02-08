@@ -9,21 +9,14 @@ mod tests {
     use tower::ServiceExt;
     use serde_json::json;
     use uuid::Uuid;
-    use serial_test::serial;
-
-    use crate::routes::link_route::*; 
+    use crate::routes::link_route::*;
     use crate::tests_utils::create_test_app_state;
-    use crate::services::traits::JwtService; 
+    use crate::services::traits::JwtService;
     use crate::services::jwt_service::JwtServiceImpl;
 
-    // ========================================================================
-    // HELPERS
-    // ========================================================================
-
     fn setup_env() {
-        // Fix image_35f484.png : bloc unsafe pour modifier l'env
         unsafe {
-            std::env::set_var("JWT_SECRET", "test_secret_links_xyz");
+            std::env::set_var("JWT_SECRET", "test_secret_shared");
         }
     }
 
@@ -48,7 +41,6 @@ mod tests {
     // ========================================================================
 
     #[tokio::test]
-    #[serial]
     async fn test_link_auth_failures() {
         setup_env();
         let app = create_test_router();
@@ -79,7 +71,6 @@ mod tests {
     // ========================================================================
 
     #[tokio::test]
-    #[serial]
     async fn test_link_handlers_db_error_coverage() {
         setup_env();
         let app = create_test_router();
@@ -109,7 +100,6 @@ mod tests {
     }
 
     #[tokio::test]
-    #[serial]
     async fn test_join_with_code_coverage() {
         setup_env();
         let app = create_test_router();
@@ -127,7 +117,6 @@ mod tests {
     }
 
     #[tokio::test]
-    #[serial]
     async fn test_get_link_code_handler_coverage() {
         setup_env();
         let app = create_test_router();
@@ -144,7 +133,6 @@ mod tests {
     }
 
     #[tokio::test]
-    #[serial]
     async fn test_join_with_code_missing_body() {
         setup_env();
         let app = create_test_router();

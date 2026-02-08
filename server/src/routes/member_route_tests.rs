@@ -9,22 +9,14 @@ mod tests {
     use tower::ServiceExt;
     use serde_json::json;
     use uuid::Uuid;
-    use serial_test::serial;
-
-    // Attention : ton fichier s'appelle member_route.rs dans ton routeur principal
-    use crate::routes::member_route::*; 
+    use crate::routes::member_route::*;
     use crate::tests_utils::create_test_app_state;
-    use crate::services::traits::JwtService; 
+    use crate::services::traits::JwtService;
     use crate::services::jwt_service::JwtServiceImpl;
 
-    // ========================================================================
-    // HELPERS
-    // ========================================================================
-
     fn setup_env() {
-        // Fix image_35f484.png : bloc unsafe pour modifier l'env
         unsafe {
-            std::env::set_var("JWT_SECRET", "test_secret_members_456");
+            std::env::set_var("JWT_SECRET", "test_secret_shared");
         }
     }
 
@@ -50,7 +42,6 @@ mod tests {
     // ========================================================================
 
     #[tokio::test]
-    #[serial]
     async fn test_member_handlers_db_error_coverage() {
         setup_env();
         let app = create_test_router();
@@ -92,5 +83,51 @@ mod tests {
                 .body(Body::empty()).unwrap()
         ).await.unwrap();
         assert_eq!(res_kick.status(), StatusCode::INTERNAL_SERVER_ERROR);
+    }
+
+    #[tokio::test]
+    async fn test_member_auth_failures() {
+        setup_env();
+        let app = create_test_router();
+        let sid = Uuid::new_v4();
+
+        let res = app.clone().oneshot(
+            Request::builder().method("POST").uri(format!("/servers/{}/join", sid))
+                .body(Body::empty()).unwrap()
+        ).await.unwrap();
+        assert_eq!(res.status(), StatusCode::UNAUTHORIZED);
+
+        let res = app.clone().oneshot(
+            Request::builder().method("POST").uri(format!("/servers/{}/join", sid))
+                .header(header::AUTHORIZATION, "Basic wrong")
+                .body(Body::empty()).unwrap()
+        ).await.unwrap();
+        assert_eq!(res.status(), StatusCode::UNAUTHORIZED);
+
+        let res = app.clone().oneshot(
+            Request::builder().method("POST").uri(format!("/servers/{}/join", sid))
+                .header(header::AUTHORIZATION, "Bearer invalid_token")
+                .body(Body::empty()).unwrap()
+        ).await.unwrap();
+        assert_eq!(res.status(), StatusCode::UNAUTHORIZED);
+
+        let res = app.clone().oneshot(
+            Request::builder().method("DELETE").uri(format!("/servers/{}/leave", sid))
+                .body(Body::empty()).unwrap()
+        ).await.unwrap();
+        assert_eq!(res.status(), StatusCode::UNAUTHORIZED);
+
+        let res = app.clone().oneshot(
+            Request::builder().method("GET").uri(format!("/servers/{}/members", sid))
+                .body(Body::empty()).unwrap()
+        ).await.unwrap();
+        assert_eq!(res.status(), StatusCode::UNAUTHORIZED);
+
+        let uid = Uuid::new_v4();
+        let res = app.clone().oneshot(
+            Request::builder().method("DELETE").uri(format!("/servers/{}/members/{}", sid, uid))
+                .body(Body::empty()).unwrap()
+        ).await.unwrap();
+        assert_eq!(res.status(), StatusCode::UNAUTHORIZED);
     }
 }

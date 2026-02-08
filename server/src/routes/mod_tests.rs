@@ -6,7 +6,6 @@ mod tests {
     };
     use tower::ServiceExt; // Pour oneshot
     use std::sync::Arc;
-    use serial_test::serial;
 
     use crate::routes::create_router;
     use crate::tests_utils::create_test_app_state;
@@ -33,11 +32,10 @@ mod tests {
     }
 
     fn setup_env() {
-        unsafe { std::env::set_var("JWT_SECRET", "test_secret_mod_123"); }
+        unsafe { std::env::set_var("JWT_SECRET", "test_secret_shared"); }
     }
 
     #[tokio::test]
-    #[serial]
     async fn test_router_composition() {
         setup_env();
         let app_state = create_test_app_state();

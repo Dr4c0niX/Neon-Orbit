@@ -659,3 +659,145 @@ async fn test_full_user_flow() {
     assert_eq!(servers, vec![server_id]);
     assert!(!state.is_user_online(server_id, user_id).await);
 }
+
+#[tokio::test]
+async fn test_update_user_servers() {
+    let state = WsState::new(Arc::new(MockMessageRepoSocket::new()));
+    let server1 = Uuid::new_v4();
+    let server2 = Uuid::new_v4();
+    let server3 = Uuid::new_v4();
+    let user_id = Uuid::new_v4();
+
+    let (tx, _rx) = mpsc::unbounded_channel();
+    let user = ConnectedUser {
+        user_id,
+        username: "update_servers_test".to_string(),
+        server_ids: vec![server1],
+        sender: tx,
+    };
+    state.register_user(user).await;
+
+    state.update_user_servers(user_id, vec![server2, server3]).await;
+
+    assert_eq!(state.get_online_users(server1).await.len(), 0);
+    assert_eq!(state.get_online_users(server2).await.len(), 1);
+    assert_eq!(state.get_online_users(server3).await.len(), 1);
+}
+
+#[tokio::test]
+async fn test_add_server_duplicate_noop() {
+    let state = WsState::new(Arc::new(MockMessageRepoSocket::new()));
+    let server_id = Uuid::new_v4();
+    let user_id = Uuid::new_v4();
+
+    let (tx, _rx) = mpsc::unbounded_channel();
+    let user = ConnectedUser {
+        user_id,
+        username: "dup_test".to_string(),
+        server_ids: vec![server_id],
+        sender: tx,
+    };
+    state.register_user(user).await;
+
+    state.add_server_to_user(user_id, server_id).await;
+    let online = state.get_online_users(server_id).await;
+    assert_eq!(online.len(), 1);
+}
+
+#[tokio::test]
+async fn test_unregister_nonexistent_user() {
+    let state = WsState::new(Arc::new(MockMessageRepoSocket::new()));
+    let servers = state.unregister_user(Uuid::new_v4()).await;
+    assert!(servers.is_empty());
+}
+
+#[tokio::test]
+async fn test_stop_typing_nonexistent_channel() {
+    let state = WsState::new(Arc::new(MockMessageRepoSocket::new()));
+    let result = state.stop_typing(Uuid::new_v4(), Uuid::new_v4()).await;
+    assert!(!result);
+}
+
+#[tokio::test]
+async fn test_get_typing_users_empty_channel() {
+    let state = WsState::new(Arc::new(MockMessageRepoSocket::new()));
+    let typing = state.get_typing_users(Uuid::new_v4()).await;
+    assert!(typing.is_empty());
+}
+
+#[tokio::test]
+async fn test_send_to_nonexistent_user() {
+    let state = WsState::new(Arc::new(MockMessageRepoSocket::new()));
+    state.send_to_user(Uuid::new_v4(), Uuid::new_v4(), ServerMessage::Pong).await;
+}
+
+#[tokio::test]
+async fn test_broadcast_to_empty_server() {
+    let state = WsState::new(Arc::new(MockMessageRepoSocket::new()));
+    state.broadcast_to_server(Uuid::new_v4(), ServerMessage::Pong).await;
+}
+
+#[tokio::test]
+async fn test_update_servers_nonexistent_user() {
+    let state = WsState::new(Arc::new(MockMessageRepoSocket::new()));
+    state.update_user_servers(Uuid::new_v4(), vec![Uuid::new_v4()]).await;
+}
+
+#[tokio::test]
+async fn test_add_server_nonexistent_user() {
+    let state = WsState::new(Arc::new(MockMessageRepoSocket::new()));
+    state.add_server_to_user(Uuid::new_v4(), Uuid::new_v4()).await;
+}
+
+#[tokio::test]
+async fn test_remove_server_nonexistent_user() {
+    let state = WsState::new(Arc::new(MockMessageRepoSocket::new()));
+    state.remove_server_from_user(Uuid::new_v4(), Uuid::new_v4()).await;
+}
+
+#[tokio::test]
+async fn test_mock_repo_find_invalid_id() {
+    let repo = MockMessageRepoSocket::new();
+    let result = repo.find_by_id("not_a_valid_oid").await;
+    assert!(result.is_ok());
+    assert!(result.unwrap().is_none());
+}
+
+#[tokio::test]
+async fn test_mock_repo_update_invalid_id() {
+    let repo = MockMessageRepoSocket::new();
+    let changes = UpdateMessage {
+        content: Some("test".to_string()),
+        attachment_urls: None,
+    };
+    let result = repo.update_message("not_valid", changes).await;
+    assert!(result.is_ok());
+    assert!(result.unwrap().is_none());
+}
+
+#[tokio::test]
+async fn test_mock_repo_find_by_id_with_failure() {
+    let repo = MockMessageRepoSocket::with_failure();
+    let oid = mongodb::bson::oid::ObjectId::new();
+    let result = repo.find_by_id(&oid.to_hex()).await;
+    assert!(result.is_err());
+}
+
+#[tokio::test]
+async fn test_mock_repo_update_with_failure() {
+    let repo = MockMessageRepoSocket::with_failure();
+    let oid = mongodb::bson::oid::ObjectId::new();
+    let changes = UpdateMessage {
+        content: Some("fail".to_string()),
+        attachment_urls: None,
+    };
+    let result = repo.update_message(&oid.to_hex(), changes).await;
+    assert!(result.is_err());
+}
+
+#[tokio::test]
+async fn test_mock_repo_delete_with_failure() {
+    let repo = MockMessageRepoSocket::with_failure();
+    let result = repo.delete_message("someid").await;
+    assert!(result.is_err());
+}

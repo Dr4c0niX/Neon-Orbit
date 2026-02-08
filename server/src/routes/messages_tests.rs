@@ -10,7 +10,6 @@ use std::pin::Pin;
 use std::future::Future;
 use uuid::Uuid;
 use chrono::Utc;
-use serial_test::serial;
 
 
 use crate::routes::messages::delete_message;
@@ -37,7 +36,7 @@ impl MessageRepository for MockMessageRepo {
 fn setup_env() {
 
     unsafe {
-        std::env::set_var("JWT_SECRET", "test_secret_key_123");
+        std::env::set_var("JWT_SECRET", "test_secret_shared");
     }
 }
 
@@ -53,7 +52,6 @@ mod coverage_tests {
     use super::*;
 
     #[tokio::test]
-    #[serial]
     async fn test_delete_message_invalid_id() {
         setup_env();
         let app = create_test_router();
@@ -75,7 +73,6 @@ mod coverage_tests {
     }
 
     #[tokio::test]
-    #[serial]
     async fn test_delete_message_auth_missing() {
         setup_env();
         let app = create_test_router();
@@ -86,7 +83,6 @@ mod coverage_tests {
     }
 
     #[tokio::test]
-    #[serial]
     async fn test_delete_message_valid_objectid() {
         setup_env();
         let app = create_test_router();
@@ -106,7 +102,6 @@ mod coverage_tests {
     }
 
     #[tokio::test]
-    #[serial]
     async fn test_delete_message_bad_auth_format() {
         setup_env();
         let app = create_test_router();
@@ -122,7 +117,6 @@ mod coverage_tests {
     }
 
     #[tokio::test]
-    #[serial]
     async fn test_delete_message_invalid_token() {
         setup_env();
         let app = create_test_router();

@@ -9,20 +9,14 @@ mod tests {
     use tower::ServiceExt;
     use serde_json::json;
     use uuid::Uuid;
-    use serial_test::serial;
-
     use crate::routes::servers::*;
     use crate::tests_utils::create_test_app_state;
     use crate::services::traits::{JwtService, ServerError};
     use crate::services::jwt_service::JwtServiceImpl;
 
-    // ========================================================================
-    // HELPERS
-    // ========================================================================
-
     fn setup_env() {
         unsafe {
-            std::env::set_var("JWT_SECRET", "test_secret_servers_123");
+            std::env::set_var("JWT_SECRET", "test_secret_shared");
         }
     }
 
@@ -48,7 +42,6 @@ mod tests {
     // ========================================================================
 
     #[tokio::test]
-    #[serial]
     async fn test_server_auth_extractor_failures() {
         setup_env();
         let app = create_test_router();
@@ -86,7 +79,6 @@ mod tests {
     }
 
     #[tokio::test]
-    #[serial]
     async fn test_server_auth_invalid_token() {
         setup_env();
         let app = create_test_router();
@@ -100,7 +92,6 @@ mod tests {
     }
 
     #[tokio::test]
-    #[serial]
     async fn test_update_server_avatar_coverage() {
         setup_env();
         let app = create_test_router();
@@ -123,7 +114,6 @@ mod tests {
     }
 
     #[tokio::test]
-    #[serial]
     async fn test_transfer_ownership_valid_body_db_error() {
         setup_env();
         let app = create_test_router();
@@ -146,7 +136,6 @@ mod tests {
     // ========================================================================
 
     #[tokio::test]
-    #[serial]
     async fn test_create_server_multipart_coverage() {
         setup_env();
         let app = create_test_router();
@@ -174,7 +163,6 @@ mod tests {
     }
 
     #[tokio::test]
-    #[serial]
     async fn test_create_server_missing_name() {
         setup_env();
         let app = create_test_router();
@@ -199,7 +187,6 @@ mod tests {
     // ========================================================================
 
     #[tokio::test]
-    #[serial]
     async fn test_update_server_json_coverage() {
         setup_env();
         let app = create_test_router();
@@ -217,7 +204,6 @@ mod tests {
     }
 
     #[tokio::test]
-    #[serial]
     async fn test_transfer_ownership_invalid_body() {
         setup_env();
         let app = create_test_router();
@@ -236,7 +222,6 @@ mod tests {
     }
 
     #[tokio::test]
-    #[serial]
     async fn test_transfer_ownership_to_self() {
         setup_env();
         let app = create_test_router();
@@ -263,7 +248,6 @@ mod tests {
     // ========================================================================
 
     #[tokio::test]
-    #[serial]
     async fn test_generic_server_routes_coverage() {
         setup_env();
         let app = create_test_router();
@@ -288,5 +272,135 @@ mod tests {
             // On couvre les lignes match state.db.get() -> Err
             assert_eq!(res.status(), StatusCode::INTERNAL_SERVER_ERROR);
         }
+    }
+
+    #[tokio::test]
+    async fn test_create_server_name_only_no_file() {
+        setup_env();
+        let app = create_test_router();
+        let token = get_valid_token().await;
+
+        let boundary = "name-only-boundary";
+        let body_str = format!(
+            "--{0}\r\nContent-Disposition: form-data; name=\"name\"\r\n\r\nServerNoFile\r\n--{0}--\r\n",
+            boundary
+        );
+
+        let res = app.oneshot(
+            Request::builder().method("POST").uri("/servers")
+                .header(header::AUTHORIZATION, format!("Bearer {}", token))
+                .header(header::CONTENT_TYPE, format!("multipart/form-data; boundary={}", boundary))
+                .body(Body::from(body_str)).unwrap()
+        ).await.unwrap();
+
+        assert_eq!(res.status(), StatusCode::INTERNAL_SERVER_ERROR);
+    }
+
+    #[tokio::test]
+    async fn test_create_server_with_gif() {
+        setup_env();
+        let app = create_test_router();
+        let token = get_valid_token().await;
+
+        let boundary = "gif-boundary";
+        let body_str = format!(
+            "--{0}\r\nContent-Disposition: form-data; name=\"name\"\r\n\r\nGifServer\r\n\
+            --{0}\r\nContent-Disposition: form-data; name=\"file\"; filename=\"icon.gif\"\r\nContent-Type: image/gif\r\n\r\nfake-gif\r\n\
+            --{0}--\r\n", boundary
+        );
+
+        let res = app.oneshot(
+            Request::builder().method("POST").uri("/servers")
+                .header(header::AUTHORIZATION, format!("Bearer {}", token))
+                .header(header::CONTENT_TYPE, format!("multipart/form-data; boundary={}", boundary))
+                .body(Body::from(body_str)).unwrap()
+        ).await.unwrap();
+
+        assert_eq!(res.status(), StatusCode::INTERNAL_SERVER_ERROR);
+    }
+
+    #[tokio::test]
+    async fn test_create_server_with_webp() {
+        setup_env();
+        let app = create_test_router();
+        let token = get_valid_token().await;
+
+        let boundary = "webp-boundary";
+        let body_str = format!(
+            "--{0}\r\nContent-Disposition: form-data; name=\"name\"\r\n\r\nWebpServer\r\n\
+            --{0}\r\nContent-Disposition: form-data; name=\"file\"; filename=\"icon.webp\"\r\nContent-Type: image/webp\r\n\r\nfake-webp\r\n\
+            --{0}--\r\n", boundary
+        );
+
+        let res = app.oneshot(
+            Request::builder().method("POST").uri("/servers")
+                .header(header::AUTHORIZATION, format!("Bearer {}", token))
+                .header(header::CONTENT_TYPE, format!("multipart/form-data; boundary={}", boundary))
+                .body(Body::from(body_str)).unwrap()
+        ).await.unwrap();
+
+        assert_eq!(res.status(), StatusCode::INTERNAL_SERVER_ERROR);
+    }
+
+    #[tokio::test]
+    async fn test_create_server_with_jpeg() {
+        setup_env();
+        let app = create_test_router();
+        let token = get_valid_token().await;
+
+        let boundary = "jpeg-boundary";
+        let body_str = format!(
+            "--{0}\r\nContent-Disposition: form-data; name=\"name\"\r\n\r\nJpegServer\r\n\
+            --{0}\r\nContent-Disposition: form-data; name=\"file\"; filename=\"icon.jpg\"\r\nContent-Type: image/jpeg\r\n\r\nfake-jpeg\r\n\
+            --{0}--\r\n", boundary
+        );
+
+        let res = app.oneshot(
+            Request::builder().method("POST").uri("/servers")
+                .header(header::AUTHORIZATION, format!("Bearer {}", token))
+                .header(header::CONTENT_TYPE, format!("multipart/form-data; boundary={}", boundary))
+                .body(Body::from(body_str)).unwrap()
+        ).await.unwrap();
+
+        assert_eq!(res.status(), StatusCode::INTERNAL_SERVER_ERROR);
+    }
+
+    #[tokio::test]
+    async fn test_transfer_ownership_invalid_uuid_in_body() {
+        setup_env();
+        let app = create_test_router();
+        let token = get_valid_token().await;
+        let body = json!({ "new_owner_id": "not-a-uuid" });
+
+        let res = app.oneshot(
+            Request::builder().method("POST").uri(format!("/servers/{}/transfer", Uuid::new_v4()))
+                .header(header::AUTHORIZATION, format!("Bearer {}", token))
+                .header(header::CONTENT_TYPE, "application/json")
+                .body(Body::from(body.to_string())).unwrap()
+        ).await.unwrap();
+
+        assert_eq!(res.status(), StatusCode::BAD_REQUEST);
+    }
+
+    #[tokio::test]
+    async fn test_update_server_avatar_no_file() {
+        setup_env();
+        let app = create_test_router();
+        let token = get_valid_token().await;
+
+        let boundary = "no-file-boundary";
+        let body_str = format!(
+            "--{0}\r\nContent-Disposition: form-data; name=\"other\"\r\n\r\nvalue\r\n--{0}--\r\n",
+            boundary
+        );
+
+        let res = app.oneshot(
+            Request::builder().method("PUT").uri(format!("/servers/{}/avatar", Uuid::new_v4()))
+                .header(header::AUTHORIZATION, format!("Bearer {}", token))
+                .header(header::CONTENT_TYPE, format!("multipart/form-data; boundary={}", boundary))
+                .body(Body::from(body_str)).unwrap()
+        ).await.unwrap();
+
+        assert!(res.status().is_client_error() || res.status().is_server_error());
     }
 }

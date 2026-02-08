@@ -259,17 +259,77 @@ mod edge_cases {
     fn test_token_expiration_is_24_hours() {
         let jwt_service = MockJwtService::new();
         let user_id = Uuid::new_v4();
-        
+
         let before = chrono::Utc::now().timestamp() as usize;
         let token = jwt_service.generate_token(user_id, "testuser").unwrap();
         let after = chrono::Utc::now().timestamp() as usize;
-        
+
         let claims = jwt_service.verify_token(&token).unwrap();
-        
+
         let expected_min = before + 86400 - 10;
         let expected_max = after + 86400 + 10;
-        
+
         assert!(claims.exp >= expected_min);
         assert!(claims.exp <= expected_max);
+    }
+}
+
+#[cfg(test)]
+mod real_jwt_tests {
+    use crate::services::jwt_service::JwtServiceImpl;
+    use crate::services::traits::{JwtService, JwtError};
+    use uuid::Uuid;
+
+    fn setup() {
+        unsafe { std::env::set_var("JWT_SECRET", "test_secret_shared"); }
+    }
+
+    #[test]
+    fn test_real_generate_and_verify() {
+        setup();
+        let jwt = JwtServiceImpl::new();
+        let uid = Uuid::new_v4();
+        let token = jwt.generate_token(uid, "realuser").unwrap();
+        let claims = jwt.verify_token(&token).unwrap();
+        assert_eq!(claims.sub, uid.to_string());
+        assert_eq!(claims.username, "realuser");
+    }
+
+    #[test]
+    fn test_real_invalid_token() {
+        setup();
+        let jwt = JwtServiceImpl::new();
+        let result = jwt.verify_token("totally.invalid.token");
+        assert!(matches!(result.unwrap_err(), JwtError::InvalidToken));
+    }
+
+    #[test]
+    fn test_real_blacklist() {
+        setup();
+        let jwt = JwtServiceImpl::new();
+        let uid = Uuid::new_v4();
+        let token = jwt.generate_token(uid, "blacklistuser").unwrap();
+        assert!(jwt.verify_token(&token).is_ok());
+        jwt.invalidate_token(&token);
+        assert!(matches!(jwt.verify_token(&token).unwrap_err(), JwtError::InvalidToken));
+    }
+
+    #[test]
+    fn test_real_empty_token() {
+        setup();
+        let jwt = JwtServiceImpl::new();
+        assert!(jwt.verify_token("").is_err());
+    }
+
+    #[test]
+    fn test_real_token_expiration_field() {
+        setup();
+        let jwt = JwtServiceImpl::new();
+        let uid = Uuid::new_v4();
+        let token = jwt.generate_token(uid, "expuser").unwrap();
+        let claims = jwt.verify_token(&token).unwrap();
+        let now = chrono::Utc::now().timestamp() as usize;
+        assert!(claims.exp > now);
+        assert!(claims.exp <= now + 86401);
     }
 }

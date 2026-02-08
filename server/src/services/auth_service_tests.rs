@@ -255,7 +255,7 @@ mod login_success_cases {
         let jwt = MockJwtService::new();
 
         // Crée un user avec un password hashé
-        let hashed_password = hash("correct_password", bcrypt::DEFAULT_COST).unwrap();
+        let hashed_password = hash("correct_password", 4).unwrap();
         let user = User {
             id: Uuid::new_v4(),
             username: "testuser".to_string(),
@@ -315,7 +315,7 @@ mod login_error_cases {
         let jwt = MockJwtService::new();
 
         // Crée un user
-        let hashed_password = hash("correct_password", bcrypt::DEFAULT_COST).unwrap();
+        let hashed_password = hash("correct_password", 4).unwrap();
         let user = User {
             id: Uuid::new_v4(),
             username: "testuser".to_string(),
@@ -366,7 +366,7 @@ mod login_error_cases {
         jwt.simulate_failure();
 
         // Crée un user valide
-        let hashed_password = hash("correct_password", bcrypt::DEFAULT_COST).unwrap();
+        let hashed_password = hash("correct_password", 4).unwrap();
         let user = User {
             id: Uuid::new_v4(),
             username: "testuser".to_string(),
@@ -444,7 +444,7 @@ mod edge_cases {
         let mut repo = MockUserRepository::new();
         let jwt = MockJwtService::new();
 
-        let hashed_password = hash("correct_password", bcrypt::DEFAULT_COST).unwrap();
+        let hashed_password = hash("correct_password", 4).unwrap();
         let user = User {
             id: Uuid::new_v4(),
             username: "testuser".to_string(),
