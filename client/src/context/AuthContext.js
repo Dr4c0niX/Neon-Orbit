@@ -29,8 +29,8 @@ export function AuthProvider({ children }) {
     return userData;
   };
 
-  const register = async (email, username, password, avatar_url) => {
-    await authApi.register({ email, username, password, avatar_url });
+  const register = async (email, username, password, avatar_url, biography) => {
+    await authApi.register({ email, username, password, avatar_url, biography });
     return login(email, password);
   };
 
@@ -41,8 +41,21 @@ export function AuthProvider({ children }) {
     setUser(null);
   };
 
+  const updateProfile = async (profileData) => {
+    const updatedUser = await authApi.updateProfile(profileData);
+    setUser(updatedUser.user);
+    return updatedUser;
+  };
+
+  const updateAvatar = async (file) => {
+    const result = await authApi.updateAvatar(file);
+    const userData = await authApi.me();
+    setUser(userData);
+    return result;
+  };
+
   return (
-    <AuthContext.Provider value={{ user, loading, login, register, logout }}>
+    <AuthContext.Provider value={{ user, loading, login, register, logout, updateProfile, updateAvatar }}>
       {children}
     </AuthContext.Provider>
   );
