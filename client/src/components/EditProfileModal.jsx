@@ -109,15 +109,19 @@ export default function EditProfileModal({ isOpen, onClose }) {
           />
 
           <motion.div
-            className="fixed inset-0 flex items-center justify-center z-50 p-4 pointer-events-none"
-            initial={{ opacity: 0, scale: 0.9 }}
-            animate={{ opacity: 1, scale: 1 }}
-            exit={{ opacity: 0, scale: 0.9 }}
+            className="fixed inset-0 flex items-end sm:items-center justify-center z-50 p-0 sm:p-4 pointer-events-none"
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 20 }}
           >
             <div 
-              className="bg-black/80 backdrop-blur-xl border border-white/10 rounded-2xl p-8 max-w-md w-full pointer-events-auto shadow-2xl"
+              className="bg-black/90 backdrop-blur-xl border border-white/10 rounded-t-2xl sm:rounded-2xl p-6 sm:p-8 max-w-md w-full pointer-events-auto shadow-2xl max-h-[90vh] overflow-y-auto"
               onClick={(e) => e.stopPropagation()}
             >
+              <div className="sm:hidden w-full flex justify-center mb-3">
+                <div className="w-12 h-1.5 bg-white/10 rounded-full"></div>
+              </div>
+
               <div className="flex justify-between items-center mb-6">
                 <h2 
                   className="text-2xl text-cyan-400 font-bold"
@@ -168,7 +172,7 @@ export default function EditProfileModal({ isOpen, onClose }) {
                   />
                   <label 
                     htmlFor="avatar-edit" 
-                    className="w-28 h-28 rounded-full overflow-hidden border-2 border-cyan-500/50 cursor-pointer hover:border-cyan-500 transition-all group relative"
+                    className="w-20 h-20 sm:w-28 sm:h-28 rounded-full overflow-hidden border-2 border-cyan-500/50 cursor-pointer hover:border-cyan-500 transition-all group relative"
                   >
                     <Image 
                       src={avatarPreview || getImageUrl(user?.avatar_url)} 
@@ -185,7 +189,7 @@ export default function EditProfileModal({ isOpen, onClose }) {
                       </svg>
                     </div>
                   </label>
-                  <p className="text-xs text-white/30">Cliquez pour changer l'avatar</p>
+                  <p className="text-xs text-white/30 mt-1 sm:mt-0">Cliquez pour changer l'avatar</p>
                 </div>
 
                 <Input 
@@ -217,12 +221,12 @@ export default function EditProfileModal({ isOpen, onClose }) {
                   />
                 </div>
 
-                <div className="flex gap-3">
+                <div className="flex flex-col sm:flex-row gap-3">
                   <Button 
                     type="button" 
                     variant="secondary" 
                     onClick={onClose}
-                    className="flex-1"
+                    className="w-full sm:flex-1"
                   >
                     Annuler
                   </Button>
@@ -230,7 +234,7 @@ export default function EditProfileModal({ isOpen, onClose }) {
                     type="submit" 
                     variant="primary" 
                     disabled={isLoading}
-                    className="flex-1"
+                    className="w-full sm:flex-1"
                   >
                     {isLoading ? 'Enregistrement...' : 'Enregistrer'}
                   </Button>
