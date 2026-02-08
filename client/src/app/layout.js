@@ -1,5 +1,6 @@
 import "./globals.css";
 import { AuthProvider } from "@/context/AuthContext";
+import { WebSocketProvider } from "@/context/WebSocketContext";
 
 export const metadata = {
   title: "Neon Orbit",
@@ -11,9 +12,11 @@ export default function RootLayout({ children }) {
     <html lang="fr-FR">
       <body className="antialiased bg-black text-white">
         <AuthProvider>
-          <div className="w-screen h-screen">
-            {children}
-          </div>
+          <WebSocketProvider>
+            <div className="w-screen h-screen">
+              {children}
+            </div>
+          </WebSocketProvider>
         </AuthProvider>
       </body>
     </html>
