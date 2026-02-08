@@ -6,6 +6,7 @@ import Image from 'next/image';
 import Input from '@/components/Input';
 import Button from '@/components/Button';
 import { serversApi } from '@/services/api';
+import { useWebSocket } from '@/context/WebSocketContext';
 
 export default function CreateServerCard({ onCreated }) {
   const [serverName, setServerName] = useState('');
@@ -14,6 +15,7 @@ export default function CreateServerCard({ onCreated }) {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState(false);
+  const { reconnect } = useWebSocket();
 
   const handleIconChange = (e) => {
     const file = e.target.files[0];
@@ -39,6 +41,8 @@ export default function CreateServerCard({ onCreated }) {
         icon: iconFile
       });
       
+      reconnect();
+
       setSuccess(true);
       setServerName('');
       setIconFile(null);
