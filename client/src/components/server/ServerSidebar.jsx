@@ -227,10 +227,6 @@ export default function ServerSidebar({ server, channels = [], activeChannelId, 
           ))
         )}
       </div>
-
-      <div className="p-3 border-t border-white/10 text-[10px] text-center text-white/20 tracking-widest uppercase">
-         Signal Stable
-      </div>
     </motion.aside>
   );
 }
