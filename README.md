@@ -229,4 +229,4 @@ Référence : [client/src](client/src)
 
 --- 
 
-se projet à était réalisé dans le cadre du projet T-JSF-600 - RTC à l'Epitech.
+Ce projet à était réalisé dans le cadre du projet T-JSF-600 - RTC à l'Epitech.
