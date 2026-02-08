@@ -75,6 +75,11 @@ export const serversApi = {
     return data;
   },
 
+  async join(id) {
+    const { data } = await api.post(`/servers/${id}/join`);
+    return data;
+  },
+
   async list() {
     const { data } = await api.get('/servers');
     return data.servers;
@@ -107,6 +112,11 @@ export const channelsApi = {
         const { data } = await api.get(`/servers/${serverId}/channels`);
         return data; 
     },
+
+    async get(channelId) {
+        const { data } = await api.get(`/channels/${channelId}`);
+        return data;
+    },
     
     async create(serverId, name) {
         const { data } = await api.post(`/servers/${serverId}/channels`, { name });
@@ -115,6 +125,11 @@ export const channelsApi = {
 
     async update(channelId, name) {
         const { data } = await api.put(`/channels/${channelId}`, { name });
+        return data;
+    },
+
+    async sendMessage(channelId, content) {
+        const { data } = await api.post(`/channels/${channelId}/messages`, { content });
         return data;
     },
 
@@ -130,6 +145,12 @@ export const channelsApi = {
         }
         const { data } = await api.get(`/channels/${channelId}/messages?${params.toString()}`);
         return data.messages;
+    }
+};
+
+export const messagesApi = {
+    async delete(messageId) {
+        await api.delete(`/messages/${messageId}`);
     }
 };
 
