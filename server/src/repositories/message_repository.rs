@@ -1,7 +1,7 @@
 use std::pin::Pin;
 use std::future::Future;
 use mongodb::Collection;
-use mongodb::bson::{doc, oid::ObjectId, DateTime as BsonDateTime};
+use mongodb::bson::{doc, oid::ObjectId, DateTime as BsonDateTime, Binary, spec::BinarySubtype};
 use mongodb::options::FindOptions;
 use futures::TryStreamExt;
 use chrono::{DateTime, Utc};
@@ -94,10 +94,14 @@ impl MessageRepository for MongoRepo {
         let collection = self.collection.clone();
 
         Box::pin(async move {
-            // Construire le filtre
-            let mut filter = doc! { "channel_id": channel_id.to_string() };
+            // Créer manuellement un Binary avec subtype Generic (0) pour correspondre à la DB
+            let bson_binary = Binary {
+                subtype: BinarySubtype::Generic,
+                bytes: channel_id.as_bytes().to_vec(),
+            };
+            
+            let mut filter = doc! { "channel_id": bson_binary };
 
-            // Ajouter le filtre de date si présent (pagination cursor-based)
             if let Some(before_date) = before {
                 let bson_date = BsonDateTime::from_millis(before_date.timestamp_millis());
                 filter.insert("created_at", doc! { "$lt": bson_date });
@@ -198,9 +202,14 @@ impl MessageRepository for MongoRepo {
         let collection = self.collection.clone();
 
         Box::pin(async move {
-            // Supprimer tous les messages du channel
+            // Même chose ici pour la suppression
+            let bson_binary = Binary {
+                subtype: BinarySubtype::Generic,
+                bytes: channel_id.as_bytes().to_vec(),
+            };
+
             let result = collection
-                .delete_many(doc! { "channel_id": channel_id.to_string() })
+                .delete_many(doc! { "channel_id": bson_binary })
                 .await
                 .map_err(|e| DbError::DeleteError(e.to_string()))?;
 
