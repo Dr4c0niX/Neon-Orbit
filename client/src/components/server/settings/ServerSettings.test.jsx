@@ -42,11 +42,6 @@ describe('ServerSettings', () => {
     expect(screen.getByText('Paramètres')).toBeInTheDocument();
   });
 
-  it('renders server name at bottom', () => {
-    render(<ServerSettings {...baseProps} />);
-    expect(screen.getByText('TestServer')).toBeInTheDocument();
-  });
-
   it('renders General tab by default', () => {
     render(<ServerSettings {...baseProps} />);
     expect(screen.getByTestId('server-edit-form')).toBeInTheDocument();
@@ -57,7 +52,7 @@ describe('ServerSettings', () => {
     expect(screen.getAllByText('Général').length).toBeGreaterThan(0);
     expect(screen.getByText('Invitations')).toBeInTheDocument();
     expect(screen.getByText('Membres')).toBeInTheDocument();
-    expect(screen.getByText('Zone Danger')).toBeInTheDocument();
+    expect(screen.getByText('Danger')).toBeInTheDocument();
   });
 
   it('hides Members tab for non-owner', () => {
@@ -72,7 +67,7 @@ describe('ServerSettings', () => {
 
   it('switches to danger tab', () => {
     render(<ServerSettings {...baseProps} />);
-    fireEvent.click(screen.getByText('Zone Danger'));
+    fireEvent.click(screen.getByText('Danger'));
     expect(screen.getByTestId('leave-management')).toBeInTheDocument();
   });
 

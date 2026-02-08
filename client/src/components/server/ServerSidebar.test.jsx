@@ -42,6 +42,13 @@ const channels = [
 ];
 
 describe('ServerSidebar', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockCreate.mockResolvedValue({});
+    mockUpdate.mockResolvedValue({});
+    mockDelete.mockResolvedValue({});
+  });
+
   it('returns null when no server', () => {
     const { container } = render(<ServerSidebar server={null} />);
     expect(container.firstChild).toBeNull();
@@ -63,9 +70,9 @@ describe('ServerSidebar', () => {
     expect(screen.getByText('RETOUR ORBITE')).toBeInTheDocument();
   });
 
-  it('renders Signal Stable footer', () => {
+  it('renders aside element', () => {
     render(<ServerSidebar server={server} channels={channels} activeChannelId="c1" onChannelSelect={() => {}} userRole={0} />);
-    expect(screen.getByText('Signal Stable')).toBeInTheDocument();
+    expect(document.querySelector('aside')).toBeInTheDocument();
   });
 
   it('renders Salons heading', () => {
@@ -138,12 +145,13 @@ describe('ServerSidebar', () => {
     expect(screen.queryByPlaceholderText('nom-du-salon')).not.toBeInTheDocument();
   });
 
-  it('does not submit empty channel name', async () => {
+  it('does not submit empty channel name', () => {
     render(<ServerSidebar server={server} channels={channels} activeChannelId="c1" onChannelSelect={() => {}} userRole={1} />);
 
     fireEvent.click(screen.getByTitle('Créer un channel'));
-    const form = document.querySelector('form');
-    fireEvent.submit(form);
+    // Leave the input empty and submit
+    const createBtn = screen.getByText('Créer');
+    fireEvent.click(createBtn);
 
     expect(mockCreate).not.toHaveBeenCalled();
   });

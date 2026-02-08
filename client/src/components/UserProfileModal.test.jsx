@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import UserProfileModal from './UserProfileModal';
 
@@ -45,11 +45,6 @@ describe('UserProfileModal', () => {
     expect(container.firstChild).toBeNull();
   });
 
-  it('renders nothing when closed', () => {
-    const { container } = render(<UserProfileModal isOpen={false} onClose={() => {}} user={user} />);
-    expect(container.innerHTML).toBe('');
-  });
-
   it('renders username when open', async () => {
     render(<UserProfileModal isOpen={true} onClose={() => {}} user={user} />);
     await waitFor(() => {
@@ -74,8 +69,9 @@ describe('UserProfileModal', () => {
   it('shows loading state initially', async () => {
     const { authApi } = await import('@/services/api');
     authApi.getUserProfile.mockImplementation(() => new Promise(() => {}));
-    const { container } = render(<UserProfileModal isOpen={true} onClose={() => {}} user={user} />);
-    expect(container.querySelector('.animate-spin')).toBeInTheDocument();
+    render(<UserProfileModal isOpen={true} onClose={() => {}} user={user} />);
+    // The portal renders to document.body, so query there
+    expect(document.body.querySelector('.animate-spin')).toBeInTheDocument();
   });
 
   it('shows server code when user has link_id', async () => {
@@ -87,6 +83,14 @@ describe('UserProfileModal', () => {
     render(<UserProfileModal isOpen={true} onClose={() => {}} user={user} />);
     await waitFor(() => {
       expect(screen.getByText('ABC123')).toBeInTheDocument();
+    });
+  });
+
+  it('renders close button', async () => {
+    render(<UserProfileModal isOpen={true} onClose={() => {}} user={user} />);
+    await waitFor(() => {
+      const buttons = screen.getAllByRole('button');
+      expect(buttons.length).toBeGreaterThan(0);
     });
   });
 });

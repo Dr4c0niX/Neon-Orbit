@@ -229,4 +229,30 @@ Référence : [client/src](client/src)
 
 --- 
 
-Ce projet à était réalisé dans le cadre du projet T-JSF-600 - RTC à l'Epitech.
+
+## 🧪 Lancer les tests & voir la couverture
+
+Un script unique permet de lancer tous les tests (frontend & backend) et de générer les rapports de couverture.
+
+### Lancer tous les tests + coverage
+
+```bash
+./run-test.sh
+```
+
+- **Tests client** : lance les tests unitaires Next.js (`npm run test`)  
+- **Tests serveur** : lance les tests Rust (`cargo test`)  
+- **Coverage client** : génère un rapport de couverture (`npm run coverage`)  
+- **Coverage serveur** : génère un rapport HTML avec [cargo-tarpaulin](https://github.com/xd009642/tarpaulin)
+
+### Consulter les rapports de couverture
+
+- **Frontend** :  
+  Ouvre `client/coverage/lcov-report/index.html` dans le navigateur.
+
+- **Backend** :  
+  Ouvre `server/tarpaulin-report.html` dans le navigateur.
+
+---
+
+se projet à était réalisé dans le cadre du projet T-JSF-600 - RTC à l'Epitech.

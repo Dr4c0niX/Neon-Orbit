@@ -9,6 +9,12 @@ vi.mock('@/services/api', () => ({
   }
 }));
 
+vi.mock('@/context/WebSocketContext', () => ({
+  useWebSocket: () => ({
+    reconnect: vi.fn(),
+  }),
+}));
+
 vi.mock('next/image', () => ({
   default: ({ src, alt, width, height, className }) => (
     <img src={src} alt={alt} width={width} height={height} className={className} />

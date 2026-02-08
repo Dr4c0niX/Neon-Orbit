@@ -2,6 +2,11 @@ import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import MessageInput from './MessageInput';
 
+vi.mock('emoji-picker-react', () => ({
+  default: () => <div data-testid="emoji-picker">Emoji Picker</div>,
+  Theme: { DARK: 'dark' },
+}));
+
 describe('MessageInput', () => {
   const defaultProps = {
     onSend: vi.fn(),
@@ -73,8 +78,8 @@ describe('MessageInput', () => {
 
   it('disables submit button when empty', () => {
     render(<MessageInput {...defaultProps} />);
-    const button = screen.getByRole('button', { type: 'submit' });
-    expect(button).toBeDisabled();
+    const submitBtn = document.querySelector('button[type="submit"]');
+    expect(submitBtn).toBeDisabled();
   });
 
   it('calls onStopTyping when sending a message while typing', () => {

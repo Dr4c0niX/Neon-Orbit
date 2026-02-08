@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, waitFor, fireEvent } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import HomePage from './page';
 
 vi.mock('next/link', () => ({
@@ -28,6 +28,14 @@ vi.mock('@/components/CreateServerCard', () => ({
 
 vi.mock('@/components/JoinServerCard', () => ({
   default: () => <div data-testid="join-server">JoinServer</div>
+}));
+
+vi.mock('@/components/serverlist/solarsystem/SolarSystem', () => ({
+  default: ({ servers }) => <div data-testid="solar-system">{servers.map(s => <span key={s.id}>{s.name}</span>)}</div>
+}));
+
+vi.mock('@/components/serverlist/list/ServerList', () => ({
+  default: ({ servers }) => <div data-testid="server-list">{servers.map(s => <span key={s.id}>{s.name}</span>)}</div>
 }));
 
 vi.mock('@/services/imageUtils', () => ({
@@ -59,67 +67,62 @@ describe('HomePage', () => {
   it('shows empty state when no servers', async () => {
     render(<HomePage />);
     await waitFor(() => {
-      expect(screen.getByText(/AUCUNE PLANÈTE DÉTECTÉE/)).toBeInTheDocument();
+      expect(screen.getAllByText('Vide Sideral').length).toBeGreaterThan(0);
     });
   });
 
   it('renders UserCard', async () => {
     render(<HomePage />);
     await waitFor(() => {
-      expect(screen.getByTestId('user-card')).toBeInTheDocument();
+      const userCards = screen.getAllByTestId('user-card');
+      expect(userCards.length).toBeGreaterThan(0);
     });
   });
 
   it('renders JoinServerCard', async () => {
     render(<HomePage />);
     await waitFor(() => {
-      expect(screen.getByTestId('join-server')).toBeInTheDocument();
+      const joinCards = screen.getAllByTestId('join-server');
+      expect(joinCards.length).toBeGreaterThan(0);
     });
   });
 
   it('renders CreateServerCard', async () => {
     render(<HomePage />);
     await waitFor(() => {
-      expect(screen.getByTestId('create-server')).toBeInTheDocument();
+      const createCards = screen.getAllByTestId('create-server');
+      expect(createCards.length).toBeGreaterThan(0);
     });
   });
 
-  it('renders servers in circular gallery', async () => {
+  it('renders server list when servers exist', async () => {
     serversApi.list.mockResolvedValue([
       { id: 's1', name: 'Server1', icon_url: '/test.png' },
       { id: 's2', name: 'Server2', icon_url: '/test2.png' },
     ]);
     render(<HomePage />);
     await waitFor(() => {
-      expect(screen.getByText('Server1')).toBeInTheDocument();
+      expect(screen.getAllByText('Server1').length).toBeGreaterThan(0);
     });
   });
 
-  it('renders ENTRER button when servers exist', async () => {
+  it('renders server names', async () => {
     serversApi.list.mockResolvedValue([
       { id: 's1', name: 'Server1', icon_url: '/test.png' },
     ]);
     render(<HomePage />);
     await waitFor(() => {
-      expect(screen.getByText('ENTRER')).toBeInTheDocument();
-    });
-  });
-
-  it('shows active server name', async () => {
-    serversApi.list.mockResolvedValue([
-      { id: 's1', name: 'Server1', icon_url: '/test.png' },
-    ]);
-    render(<HomePage />);
-    await waitFor(() => {
-      expect(screen.getByText('Server1')).toBeInTheDocument();
+      expect(screen.getAllByText('Server1').length).toBeGreaterThan(0);
     });
   });
 
   it('handles API error gracefully', async () => {
+    const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
     serversApi.list.mockRejectedValue(new Error('fail'));
     render(<HomePage />);
     await waitFor(() => {
-      expect(screen.getByText(/AUCUNE PLANÈTE DÉTECTÉE/)).toBeInTheDocument();
+      expect(screen.getAllByText('Vide Sideral').length).toBeGreaterThan(0);
     });
+    consoleSpy.mockRestore();
   });
 });

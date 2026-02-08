@@ -137,7 +137,7 @@ describe('Register Page', () => {
     fireEvent.submit(document.querySelector('form'));
 
     await waitFor(() => {
-      expect(mockRegister).toHaveBeenCalledWith('test@test.com', 'testuser', 'password123', null);
+      expect(mockRegister).toHaveBeenCalledWith('test@test.com', 'testuser', 'password123', null, '');
     });
   });
 

@@ -24,6 +24,8 @@ vi.mock('../layout', () => ({
     channels: [{ id: 'c1', name: 'general' }],
     userRole: 2,
     members: [{ user_id: 'u1', username: 'TestUser' }],
+    setLeftSidebarOpen: vi.fn(),
+    setRightSidebarOpen: vi.fn(),
   }),
 }));
 

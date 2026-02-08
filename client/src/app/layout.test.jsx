@@ -7,6 +7,10 @@ vi.mock('@/context/AuthContext', () => ({
   AuthProvider: ({ children }) => <div data-testid="auth-provider">{children}</div>
 }));
 
+vi.mock('@/context/WebSocketContext', () => ({
+  WebSocketProvider: ({ children }) => <div data-testid="ws-provider">{children}</div>
+}));
+
 vi.mock('./globals.css', () => ({}));
 
 describe('RootLayout', () => {
@@ -26,6 +30,15 @@ describe('RootLayout', () => {
       </RootLayout>
     );
     expect(screen.getByTestId('auth-provider')).toBeInTheDocument();
+  });
+
+  it('wraps children with WebSocketProvider', () => {
+    render(
+      <RootLayout>
+        <div>Test</div>
+      </RootLayout>
+    );
+    expect(screen.getByTestId('ws-provider')).toBeInTheDocument();
   });
 
   it('renders html element with french locale', () => {
