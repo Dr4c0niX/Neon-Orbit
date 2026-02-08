@@ -45,7 +45,7 @@ impl MessageRepository for MongoRepo {
 
             // Insérer dans MongoDB
             let result = collection
-                .insert_one(&message, None)
+                .insert_one(&message)
                 .await
                 .map_err(|e| DbError::InsertError(e.to_string()))?;
 
@@ -77,7 +77,7 @@ impl MessageRepository for MongoRepo {
 
             // Chercher le message
             let message = collection
-                .find_one(doc! { "_id": obj_id }, None)
+                .find_one(doc! { "_id": obj_id })
                 .await
                 .map_err(|e| DbError::ConnectionError(e.to_string()))?;
 
@@ -111,7 +111,8 @@ impl MessageRepository for MongoRepo {
 
             // Exécuter la requête
             let cursor = collection
-                .find(filter, options)
+                .find(filter)
+                .with_options(options)
                 .await
                 .map_err(|e| DbError::ConnectionError(e.to_string()))?;
 
@@ -140,20 +141,27 @@ impl MessageRepository for MongoRepo {
 
             // Préparer la mise à jour avec $set
             let now = BsonDateTime::from_millis(Utc::now().timestamp_millis());
+            
+            let mut set_doc = doc! {
+                "updated_at": now,
+            };
+            
+            if let Some(content) = changes.content {
+                set_doc.insert("content", content);
+            }
+            
+            if let Some(attachments) = changes.attachment_urls {
+                set_doc.insert("attachment_urls", attachments);
+            }
+
             let update = doc! {
-                "$set": {
-                    "content": &changes.content,
-                    "updated_at": now,
-                }
+                "$set": set_doc
             };
 
             // Mettre à jour et retourner le document modifié
-            let options = mongodb::options::FindOneAndUpdateOptions::builder()
-                .return_document(mongodb::options::ReturnDocument::After)
-                .build();
-
             let message = collection
-                .find_one_and_update(doc! { "_id": obj_id }, update, options)
+                .find_one_and_update(doc! { "_id": obj_id }, update)
+                .return_document(mongodb::options::ReturnDocument::After)
                 .await
                 .map_err(|e| DbError::ConnectionError(e.to_string()))?;
 
@@ -175,7 +183,7 @@ impl MessageRepository for MongoRepo {
 
             // Supprimer le document
             let result = collection
-                .delete_one(doc! { "_id": obj_id }, None)
+                .delete_one(doc! { "_id": obj_id })
                 .await
                 .map_err(|e| DbError::DeleteError(e.to_string()))?;
 
@@ -192,7 +200,7 @@ impl MessageRepository for MongoRepo {
         Box::pin(async move {
             // Supprimer tous les messages du channel
             let result = collection
-                .delete_many(doc! { "channel_id": channel_id.to_string() }, None)
+                .delete_many(doc! { "channel_id": channel_id.to_string() })
                 .await
                 .map_err(|e| DbError::DeleteError(e.to_string()))?;
 

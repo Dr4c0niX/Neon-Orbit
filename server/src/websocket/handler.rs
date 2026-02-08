@@ -441,7 +441,7 @@ async fn handle_edit_message(
     }
 
     // Mettre à jour
-    let changes = crate::models::message::UpdateMessage { content };
+    let changes = crate::models::message::UpdateMessage { content: Some(content), attachment_urls: None, };
     let updated = match state
         .ws_state
         .message_repo

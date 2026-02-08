@@ -19,24 +19,51 @@ pub struct Message {
     pub content: String,
     #[serde(default)]
     pub attachment_urls: Vec<String>,
+    #[serde(with = "bson::serde_helpers::chrono_datetime_as_bson_datetime")]
     pub created_at: DateTime<Utc>,
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(default, skip_serializing_if = "Option::is_none", with = "bson_option_datetime")]
     pub updated_at: Option<DateTime<Utc>>,
 }
 
+/// Module d'aide pour la sérialisation de Option<DateTime<Utc>> avec BSON DateTime
+mod bson_option_datetime {
+    use chrono::{DateTime, Utc};
+    use serde::{self, Deserialize, Deserializer, Serializer};
+
+    pub fn serialize<S>(date: &Option<DateTime<Utc>>, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: Serializer,
+    {
+        match date {
+            Some(d) => bson::serde_helpers::chrono_datetime_as_bson_datetime::serialize(d, serializer),
+            None => serializer.serialize_none(),
+        }
+    }
+
+    pub fn deserialize<'de, D>(deserializer: D) -> Result<Option<DateTime<Utc>>, D::Error>
+    where
+        D: Deserializer<'de>,
+    {
+        let opt = Option::<bson::DateTime>::deserialize(deserializer)?;
+        Ok(opt.map(|dt| dt.to_chrono()))
+    }
+}
+
 /// Structure pour créer un nouveau message
-#[derive(Debug, Clone)]
+#[derive(Debug, Serialize, Deserialize)]
 pub struct NewMessage {
     pub channel_id: Uuid,
     pub server_id: Uuid,
     pub user_id: Uuid,
     pub username: String,
     pub content: String,
+    #[serde(default)]
     pub attachment_urls: Vec<String>,
 }
 
 /// Structure pour mettre à jour un message
-#[derive(Debug, Clone)]
+#[derive(Debug, Serialize, Deserialize)]
 pub struct UpdateMessage {
-    pub content: String,
+    pub content: Option<String>,
+    pub attachment_urls: Option<Vec<String>>,
 }

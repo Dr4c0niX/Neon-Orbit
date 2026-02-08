@@ -147,7 +147,7 @@ where
         }
 
         // 3. Mettre à jour
-        let changes = UpdateMessage { content };
+        let changes = UpdateMessage { content: Some(content), attachment_urls: None, };
         self.message_repo
             .update_message(message_id, changes)
             .await

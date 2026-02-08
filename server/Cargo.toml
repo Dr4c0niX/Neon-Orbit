@@ -22,7 +22,9 @@ tower-http = { version = "0.5", features = ["cors", "trace"] }
 diesel = { version = "2.3", features = ["postgres", "r2d2", "uuid", "chrono"] }
 diesel_migrations = "2.0" 
 # MongoDB : Le driver officiel pour se connecter à Mongo (utilisé ici pour l'historique de chat).
-mongodb = "2.8"
+mongodb = { version = "3.0.0" }
+# Bson : Support de sérialisation pour chrono (requis pour MongoDB + chrono)
+bson = { version = "2.15", features = ["chrono-0_4"] }
 
 # --- Sérialisation (JSON) ---
 # Serde : LA librairie standard de Rust pour transformer des Structures en JSON et inversement (Serialize/Deserialize).
