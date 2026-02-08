@@ -53,6 +53,7 @@ pub fn create_test_app_state() -> crate::AppState {
     crate::AppState {
         db: pool,
         bucket,
+        message_repo: Arc::new(DummyMessageRepo),
     }
 }
 

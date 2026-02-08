@@ -50,7 +50,9 @@ impl MessageRepository for MockMessageRepo {
         let id = id.to_string();
         let mut msgs = self.messages.lock().unwrap();
         let res = msgs.iter_mut().find(|m| m.id.as_ref().map(|o| o.to_hex()) == Some(id.clone())).map(|m| {
-            m.content = changes.content;
+            if let Some(new_content) = changes.content {
+                m.content = new_content;
+            }
             m.clone()
         });
         Box::pin(async move { Ok(res) })
