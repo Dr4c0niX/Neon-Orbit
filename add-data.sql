@@ -1,3 +1,6 @@
+-- Active l'extension pgcrypto pour les invitations code
+CREATE EXTENSION IF NOT EXISTS pgcrypto;
+
 -- 1. Utilisateurs
 INSERT INTO users (username, email, password, biography, avatar_url)
 VALUES
@@ -43,11 +46,10 @@ SELECT s.id, 'discussion'
 FROM servers s;
 
 -- 4. Membres (chaque owner + 2 membres aléatoires par serveur)
--- Owner (role 2), membres (role 1)
 DO $$
 DECLARE
     srv RECORD;
-    usr RECORD;
+    usr UUID;
     members UUID[];
 BEGIN
     FOR srv IN SELECT id, owner_id FROM servers LOOP
