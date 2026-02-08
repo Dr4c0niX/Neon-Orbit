@@ -36,16 +36,11 @@ impl WsState {
             message_repo,
         }
     }
-
-    /// Enregistre un utilisateur comme connecté globalement.
-    /// Appelé après l'authentification JWT.
     pub async fn register_user(&self, user: ConnectedUser) {
         let mut users = self.connected_users.write().await;
         users.insert(user.user_id, user);
     }
 
-    /// Déconnecte un utilisateur globalement.
-    /// Retourne la liste des serveurs dont il était membre.
     pub async fn unregister_user(&self, user_id: Uuid) -> Vec<Uuid> {
         let mut users = self.connected_users.write().await;
         if let Some(user) = users.remove(&user_id) {
@@ -81,9 +76,6 @@ impl WsState {
             user.server_ids.retain(|id| *id != server_id);
         }
     }
-
-    /// Récupère la liste des utilisateurs en ligne sur un serveur donné.
-    /// Filtre les utilisateurs connectés qui ont ce serveur dans leur liste.
     pub async fn get_online_users(&self, server_id: Uuid) -> Vec<(Uuid, String)> {
         let users = self.connected_users.read().await;
         users

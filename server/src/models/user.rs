@@ -1,14 +1,3 @@
-// structure User, NewUser, loginrequest, 
-//User → pour lire depuis la BDD (avec Queryable)
-//NewUser → pour insérer dans la BDD (avec Insertable)
-
-/* 
-RegisterRequest → ce que le client envoie pour s'inscrire
-LoginRequest → email + mot de passe
-TokenResponse → le JWT qu'on renvoie 
-UpdateProfileRequest → pour mettre à jour le profil
-*/
-
 use diesel::prelude::*;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
@@ -16,7 +5,6 @@ use chrono::{DateTime, Utc};
 
 use crate::schema::users;
 
-/// User complet lu depuis la BDD
 #[derive(Debug, Queryable, Selectable, Serialize, Clone)]
 #[diesel(table_name = users)]
 #[diesel(check_for_backend(diesel::pg::Pg))]
@@ -32,7 +20,6 @@ pub struct User {
     pub link_id: Option<Uuid>,
 }
 
-/// Pour insérer un nouveau user
 #[derive(Debug, Insertable)]
 #[diesel(table_name = users)]
 pub struct NewUser {
@@ -43,7 +30,7 @@ pub struct NewUser {
     pub avatar_url: Option<String>,
 }
 
-/// Client → Serveur : inscription
+// inscription
 #[derive(Debug, Deserialize)]
 pub struct RegisterRequest {
     pub username: String,
@@ -53,7 +40,7 @@ pub struct RegisterRequest {
     pub biography: Option<String>,
 }
 
-/// Client → Serveur : connexion
+// connexion
 #[derive(Debug, Deserialize)]
 pub struct LoginRequest {
     pub email: String,
@@ -66,7 +53,7 @@ pub struct TokenResponse {
     pub token: String,
 }
 
-/// Client → Serveur : mise à jour du profil (ce que le client envoie)
+// mise à jour du profil, envoie vers BDD
 #[derive(Debug, Deserialize)]
 pub struct UpdateProfileRequest {
     pub username: Option<String>,
@@ -76,7 +63,7 @@ pub struct UpdateProfileRequest {
     pub link_id: Option<Uuid>,
 }
 
-/// Ce qui est appliqué en BDD 
+// appliqué en Base de donnée
 #[derive(Debug, AsChangeset)]
 #[diesel(table_name = users)]
 pub struct UpdateProfileChangeset {

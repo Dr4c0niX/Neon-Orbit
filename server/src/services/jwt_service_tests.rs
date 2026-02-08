@@ -167,16 +167,13 @@ mod error_cases {
 
     #[test]
     fn test_verify_token_wrong_secret() {
-        // Service 1
         let jwt_service1 = MockJwtService::new();
         let user_id = Uuid::new_v4();
         let token = jwt_service1.generate_token(user_id, "testuser").unwrap();
 
-        // Service 2 (différent)
         let jwt_service2 = MockJwtService::new();
         let result = jwt_service2.verify_token(&token);
 
-        // Le token n'existe pas dans jwt_service2
         assert!(result.is_err());
         assert!(matches!(result.unwrap_err(), JwtError::InvalidToken));
     }

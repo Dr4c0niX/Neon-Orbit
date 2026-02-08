@@ -33,13 +33,9 @@ mod tests {
 
     async fn get_valid_token() -> String {
         let jwt = JwtServiceImpl::new();
-        // Deux arguments requis par le trait (image_366639.png)
+
         jwt.generate_token(Uuid::new_v4(), "member_tester").unwrap()
     }
-
-    // ========================================================================
-    // TESTS DE COUVERTURE : HANDLERS (Lignes 18-138)
-    // ========================================================================
 
     #[tokio::test]
     async fn test_member_handlers_db_error_coverage() {
@@ -49,8 +45,6 @@ mod tests {
         let sid = Uuid::new_v4();
         let uid = Uuid::new_v4();
 
-        // On teste toutes les routes pour déclencher les erreurs de connexion DB (map_err)
-        // Cela couvre les lignes 22, 26, 48, 52, 73, 77, etc.
         let cases = vec![
             ("POST", format!("/servers/{}/join", sid)),
             ("DELETE", format!("/servers/{}/leave", sid)),

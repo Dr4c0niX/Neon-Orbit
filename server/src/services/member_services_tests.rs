@@ -158,10 +158,8 @@ mod success_cases {
         let server_id = Uuid::new_v4();
         let user_id = Uuid::new_v4();
 
-        // D'abord rejoindre
         service.join_server(server_id, user_id, 0).unwrap();
 
-        // Puis quitter
         let result = service.leave_server(server_id, user_id);
 
         assert!(result.is_ok());
@@ -351,10 +349,8 @@ mod edge_cases {
         let server_id = Uuid::new_v4();
         let user_id = Uuid::new_v4();
 
-        // Crée avec role 1
         service.join_server(server_id, user_id, 1).unwrap();
 
-        // Met à jour avec le même role
         let changes = UpdateMember { role: Some(1) };
         let result = service.update_member_role(server_id, user_id, changes);
 
@@ -381,6 +377,6 @@ mod edge_cases {
 
         assert!(result.is_ok());
         let member = result.unwrap();
-        assert_eq!(member.role, 1); // Nouveau rôle
+        assert_eq!(member.role, 1);
     }
 }

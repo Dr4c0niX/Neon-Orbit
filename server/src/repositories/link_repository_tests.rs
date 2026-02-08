@@ -4,7 +4,7 @@ use uuid::Uuid;
 use std::collections::HashMap;
 
 struct MockLinkRepository {
-    links: HashMap<Uuid, Link>, // Key = link_id
+    links: HashMap<Uuid, Link>,
     should_fail: bool,
 }
 
@@ -92,8 +92,6 @@ impl LinkRepository for MockLinkRepository {
         Ok(self.links.remove(&link_id).is_some())
     }
 }
-
-
 
 #[cfg(test)]
 mod success_cases {
@@ -485,12 +483,10 @@ mod edge_cases {
 
         repo.create(new_link).unwrap();
 
-        // Exact match
         let result1 = repo.find_by_code("CaseSensitive");
         assert!(result1.is_ok());
         assert!(result1.unwrap().is_some());
 
-        // Different case - should not find
         let result2 = repo.find_by_code("casesensitive");
         assert!(result2.is_ok());
         assert!(result2.unwrap().is_none());
@@ -591,7 +587,7 @@ mod edge_cases {
         let created = repo.create(new_link).unwrap();
         let link_id = created.id;
 
-        let long_code = "A".repeat(16); // Max 16 caractères
+        let long_code = "A".repeat(16);
         let update = UpdateLink {
             code: Some(long_code.clone()),
         };
@@ -614,8 +610,6 @@ mod edge_cases {
             code: "SAMECODEDIFFERENTSERVER".to_string(),
         }).unwrap();
 
-        // Même code mais serveur différent - devrait être accepté dans un vrai système
-        // mais notre mock l'accepte car on ne vérifie pas l'unicité globale
         let result = repo.create(NewLink {
             server_id: server2,
             code: "SAMECODEDIFFERENTSERVER".to_string(),

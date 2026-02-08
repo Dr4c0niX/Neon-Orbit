@@ -2,15 +2,12 @@ use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 use chrono::{DateTime, Utc};
 
-/// Messages envoyés par le client au serveur WebSocket
-
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum ClientMessage {
     /// Premier message après connexion WebSocket
     /// Le token JWT est vérifié côté serveur
     Authenticate {
-        /// Token JWT obtenu via POST /auth/login
         token: String,
     },
 
@@ -29,7 +26,6 @@ pub enum ClientMessage {
     SendMessage {
         channel_id: Uuid,
         content: String,
-        /// URLs des fichiers déjà uploadés via HTTP (optionnel)
         #[serde(default)]
         attachment_urls: Option<Vec<String>>,
     },

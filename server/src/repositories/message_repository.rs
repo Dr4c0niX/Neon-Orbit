@@ -10,13 +10,13 @@ use uuid::Uuid;
 use crate::models::message::{Message, NewMessage, UpdateMessage};
 use crate::repositories::traits::{MessageRepository, DbError};
 
-/// Implémentation MongoDB du MessageRepository
+// Implémentation MongoDB du MessageRepository
 pub struct MongoRepo {
     pub collection: Collection<Message>,
 }
 
 impl MongoRepo {
-    /// Crée une nouvelle instance du repository
+    // Crée une nouvelle instance du repository
     pub fn new(collection: Collection<Message>) -> Self {
         Self { collection }
     }
@@ -30,7 +30,6 @@ impl MessageRepository for MongoRepo {
         let collection = self.collection.clone();
 
         Box::pin(async move {
-            // Créer le message avec les champs par défaut
             let message = Message {
                 id: None,
                 channel_id: new_message.channel_id,
@@ -55,7 +54,7 @@ impl MessageRepository for MongoRepo {
                 .as_object_id()
                 .ok_or_else(|| DbError::InsertError("ID non généré".to_string()))?;
 
-            // Retourner le message avec son ID
+            // Retourne le message avec son ID
             Ok(Message {
                 id: Some(inserted_id),
                 ..message
@@ -71,11 +70,9 @@ impl MessageRepository for MongoRepo {
         let id = id.to_string();
 
         Box::pin(async move {
-            // Parser l'ObjectId
             let obj_id = ObjectId::parse_str(&id)
                 .map_err(|_| DbError::InvalidId("ID MongoDB invalide".to_string()))?;
 
-            // Chercher le message
             let message = collection
                 .find_one(doc! { "_id": obj_id })
                 .await
@@ -107,20 +104,17 @@ impl MessageRepository for MongoRepo {
                 filter.insert("created_at", doc! { "$lt": bson_date });
             }
 
-            // Options de requête : tri décroissant par date, limite
             let options = FindOptions::builder()
                 .sort(doc! { "created_at": -1 })
                 .limit(limit)
                 .build();
 
-            // Exécuter la requête
             let cursor = collection
                 .find(filter)
                 .with_options(options)
                 .await
                 .map_err(|e| DbError::ConnectionError(e.to_string()))?;
 
-            // Collecter les résultats
             let messages: Vec<Message> = cursor
                 .try_collect()
                 .await
@@ -139,11 +133,9 @@ impl MessageRepository for MongoRepo {
         let id = id.to_string();
 
         Box::pin(async move {
-            // Parser l'ObjectId
             let obj_id = ObjectId::parse_str(&id)
                 .map_err(|_| DbError::InvalidId("ID MongoDB invalide".to_string()))?;
 
-            // Préparer la mise à jour avec $set
             let now = BsonDateTime::from_millis(Utc::now().timestamp_millis());
             
             let mut set_doc = doc! {
@@ -181,11 +173,9 @@ impl MessageRepository for MongoRepo {
         let id = id.to_string();
 
         Box::pin(async move {
-            // Parser l'ObjectId
             let obj_id = ObjectId::parse_str(&id)
                 .map_err(|_| DbError::InvalidId("ID MongoDB invalide".to_string()))?;
 
-            // Supprimer le document
             let result = collection
                 .delete_one(doc! { "_id": obj_id })
                 .await

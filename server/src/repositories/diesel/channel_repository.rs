@@ -17,7 +17,7 @@ impl<'a> DieselChannelRepository<'a> {
 }
 
 impl<'a> ChannelRepository for DieselChannelRepository<'a> {
-    // INSERT INTO channels (server_id, name) VALUES ($1, $2)
+    // Insertion daéns channel (server_id, name)
     fn create(&mut self, new_channel: NewChannel) -> Result<Channel, DbError> {
         diesel::insert_into(channels::table)
             .values(&new_channel)
@@ -30,7 +30,6 @@ impl<'a> ChannelRepository for DieselChannelRepository<'a> {
             })
     }
 
-    // SELECT * FROM channels WHERE id = $1 LIMIT 1
     fn find_by_id(&mut self, channel_id: Uuid) -> Result<Option<Channel>, DbError> {
         let result = channels::table
             .filter(channels::id.eq(channel_id))
@@ -40,7 +39,6 @@ impl<'a> ChannelRepository for DieselChannelRepository<'a> {
         Ok(result)
     }
 
-    // SELECT * FROM channels WHERE server_id = $1
     fn find_by_server(&mut self, server_id_param: Uuid) -> Result<Vec<Channel>, DbError> {
         channels::table
             .filter(channels::server_id.eq(server_id_param))
@@ -48,7 +46,6 @@ impl<'a> ChannelRepository for DieselChannelRepository<'a> {
             .map_err(|e| DbError::ConnectionError(e.to_string()))
     }
 
-    // UPDATE channels SET ... WHERE id = $1
     fn update(&mut self, channel_id: Uuid, changes: UpdateChannel) -> Result<Channel, DbError> {
         diesel::update(channels::table.filter(channels::id.eq(channel_id)))
             .set(&changes)
@@ -59,7 +56,6 @@ impl<'a> ChannelRepository for DieselChannelRepository<'a> {
             })
     }
 
-    // DELETE FROM channels WHERE id = $1
     fn delete(&mut self, channel_id: Uuid) -> Result<bool, DbError> {
         let deleted = diesel::delete(channels::table.filter(channels::id.eq(channel_id)))
             .execute(self.conn)

@@ -70,7 +70,6 @@ pub async fn update_avatar(
         None => return (StatusCode::BAD_REQUEST, "No file uploaded").into_response(),
     };
     
-    // Construction de l'URL
     let full_url = format!("/chat-assets/{}", file_path);
 
     // 3. Mise à jour de la BDD

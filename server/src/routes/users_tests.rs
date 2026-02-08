@@ -32,26 +32,19 @@ mod tests {
 
     async fn get_valid_token() -> String {
         let jwt = JwtServiceImpl::new();
-        // Deux arguments requis (image_366639.png)
         jwt.generate_token(Uuid::new_v4(), "testuser").unwrap()
     }
-
-    // ========================================================================
-    // TESTS DE COUVERTURE : AUTHENTIFICATION
-    // ========================================================================
 
     #[tokio::test]
     async fn test_users_auth_failures() {
         setup_env();
         let app = create_test_router();
 
-        // 1. Manque Authorization (Ligne 74 dans users.rs)
         let res = app.clone().oneshot(
             Request::builder().method("GET").uri("/users/me").body(Body::empty()).unwrap()
         ).await.unwrap();
         assert_eq!(res.status(), StatusCode::UNAUTHORIZED);
 
-        // 2. Format invalide (Ligne 114)
         let res = app.oneshot(
             Request::builder().method("PUT").uri("/users/profile")
                 .header(header::AUTHORIZATION, "Basic user:pass")
@@ -60,10 +53,6 @@ mod tests {
         ).await.unwrap();
         assert_eq!(res.status(), StatusCode::UNAUTHORIZED);
     }
-
-    // ========================================================================
-    // TESTS DES HANDLERS
-    // ========================================================================
 
     #[tokio::test]
     async fn test_get_me_coverage() {
@@ -77,7 +66,6 @@ mod tests {
                 .body(Body::empty()).unwrap()
         ).await.unwrap();
 
-        // Échoue sur la DB mais couvre l'accès au repository (Lignes 96-105)
         assert!(res.status().is_client_error() || res.status().is_server_error());
     }
 
@@ -98,7 +86,6 @@ mod tests {
                 .body(Body::from(body.to_string())).unwrap()
         ).await.unwrap();
 
-        // Couvre la logique de mise à jour (Lignes 140-165)
         assert!(res.status().is_client_error() || res.status().is_server_error());
     }
 
@@ -108,7 +95,7 @@ mod tests {
         let app = create_test_router();
         let token = get_valid_token().await;
 
-        // Simulation Multipart avec un fichier
+        // Simulation avec un fichier
         let boundary = "user-avatar-boundary";
         let body_str = format!(
             "--{0}\r\nContent-Disposition: form-data; name=\"file\"; filename=\"me.jpg\"\r\nContent-Type: image/jpeg\r\n\r\nfake-binary-data\r\n--{0}--\r\n",
@@ -122,10 +109,8 @@ mod tests {
                 .body(Body::from(body_str)).unwrap()
         ).await.unwrap();
 
-        // Couvre la boucle multipart et MinIO (Lignes 38-55)
         assert!(res.status().is_client_error() || res.status().is_server_error());
 
-        // Test branche : Aucun fichier envoyé (Ligne 66)
         let body_empty = format!("--{0}\r\nContent-Disposition: form-data; name=\"not-file\"\r\n\r\nval\r\n--{0}--\r\n", boundary);
         let res_err = app.oneshot(
             Request::builder().method("PUT").uri("/users/avatar")

@@ -27,7 +27,7 @@ impl From<DbError> for LinkServiceError {
     }
 }
 
-/// Génère un code d'invitation aléatoire (ex: "A3F7K2P9")
+//Génère un code d'invitation aléatoire (ex: "A3F7K2P9")
 fn generate_invite_code() -> String {
     const CHARSET: &[u8] = b"ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // Sans I, O, 0, 1 pour éviter confusion
     let mut rng = rand::thread_rng();
@@ -50,31 +50,26 @@ impl<'a, L: LinkRepository, M: MemberRepository, S: ServerRepository> LinkServic
         Self { link_repo, member_repo, server_repo }
     }
 
-    /// Crée un lien d'invitation (réservé aux admins et owners)
+    // Crée un lien d'invitation (réservé aux admins et owners)
     pub fn create_link(&mut self, server_id: Uuid, user_id: Uuid) 
         -> Result<Link, LinkServiceError> 
     {
-        // 1. Vérifier que l'utilisateur est membre du serveur
         let member = self.member_repo
             .find_by_server_and_user(server_id, user_id)
             .map_err(|e| LinkServiceError::from(e))?
             .ok_or(LinkServiceError::NotMember)?;
 
-        // 2. Vérifier que l'utilisateur est admin (role 1) ou owner (role 2)
         if member.role < 1 {
             return Err(LinkServiceError::Unauthorized);
         }
 
-        // 3. Générer un code unique
         let code = loop {
             let candidate = generate_invite_code();
-            // Vérifier que le code n'existe pas déjà
             if self.link_repo.find_by_code(&candidate)?.is_none() {
                 break candidate;
             }
         };
 
-        // 4. Créer le lien
         let new_link = NewLink {
             server_id,
             code,
@@ -83,23 +78,20 @@ impl<'a, L: LinkRepository, M: MemberRepository, S: ServerRepository> LinkServic
         self.link_repo.create(new_link).map_err(|e| e.into())
     }
 
-    /// Rejoint un serveur via un code d'invitation
+    // Rejoint un serveur via un code d'invitation
     pub fn join_with_code(&mut self, code: &str, user_id: Uuid) 
         -> Result<Uuid, LinkServiceError> 
     {
-        // 1. Trouver le lien par code
         let link = self.link_repo
             .find_by_code(code)
             .map_err(|e| LinkServiceError::from(e))?
             .ok_or(LinkServiceError::NotFound)?;
 
-        // 2. Vérifier que le serveur existe
         let _server = self.server_repo
             .find_by_id(link.server_id)
             .map_err(|e| LinkServiceError::from(e))?
             .ok_or(LinkServiceError::ServerNotFound)?;
 
-        // 3. Vérifier que l'utilisateur n'est pas déjà membre
         if let Some(_) = self.member_repo
             .find_by_server_and_user(link.server_id, user_id)
             .map_err(|e| LinkServiceError::from(e))? 
@@ -107,7 +99,6 @@ impl<'a, L: LinkRepository, M: MemberRepository, S: ServerRepository> LinkServic
             return Err(LinkServiceError::AlreadyExists);
         }
 
-        // 4. Ajouter l'utilisateur comme membre 
         let new_member = NewMember {
             server_id: link.server_id,
             user_id,
@@ -119,7 +110,6 @@ impl<'a, L: LinkRepository, M: MemberRepository, S: ServerRepository> LinkServic
             .create(new_member)
             .map_err(|e| LinkServiceError::from(e))?;
 
-        // 5. Retourner l'ID du serveur
         Ok(link.server_id)
     }
 
@@ -127,13 +117,11 @@ impl<'a, L: LinkRepository, M: MemberRepository, S: ServerRepository> LinkServic
     pub fn get_links_by_server(&mut self, server_id: Uuid, user_id: Uuid) 
         -> Result<Vec<Link>, LinkServiceError> 
     {
-        // Vérifier que l'utilisateur est membre
         let member = self.member_repo
             .find_by_server_and_user(server_id, user_id)
             .map_err(|e| LinkServiceError::from(e))?
             .ok_or(LinkServiceError::NotMember)?;
 
-        // Seuls admins et owners peuvent voir les liens
         if member.role < 1 {
             return Err(LinkServiceError::Unauthorized);
         }
@@ -148,13 +136,11 @@ impl<'a, L: LinkRepository, M: MemberRepository, S: ServerRepository> LinkServic
         let link = self.link_repo.find_by_id(link_id)?;
         
         if let Some(ref l) = link {
-            // Vérifier que l'utilisateur est membre du serveur
             let member = self.member_repo
                 .find_by_server_and_user(l.server_id, user_id)
                 .map_err(|e| LinkServiceError::from(e))?
                 .ok_or(LinkServiceError::NotMember)?;
 
-            // Seuls admins et owners peuvent voir les liens
             if member.role < 1 {
                 return Err(LinkServiceError::Unauthorized);
             }
@@ -167,13 +153,11 @@ impl<'a, L: LinkRepository, M: MemberRepository, S: ServerRepository> LinkServic
     pub fn update_link(&mut self, link_id: Uuid, user_id: Uuid) 
         -> Result<Link, LinkServiceError> 
     {
-        // 1. Récupérer le lien existant
         let link = self.link_repo
             .find_by_id(link_id)
             .map_err(|e| LinkServiceError::from(e))?
             .ok_or(LinkServiceError::NotFound)?;
 
-        // 2. Vérifier les permissions
         let member = self.member_repo
             .find_by_server_and_user(link.server_id, user_id)
             .map_err(|e| LinkServiceError::from(e))?
@@ -183,7 +167,6 @@ impl<'a, L: LinkRepository, M: MemberRepository, S: ServerRepository> LinkServic
             return Err(LinkServiceError::Unauthorized);
         }
 
-        // 3. Générer un nouveau code unique
         let new_code = loop {
             let candidate = generate_invite_code();
             if self.link_repo.find_by_code(&candidate)?.is_none() {
@@ -191,7 +174,6 @@ impl<'a, L: LinkRepository, M: MemberRepository, S: ServerRepository> LinkServic
             }
         };
 
-        // 4. Mettre à jour
         let changes = UpdateLink {
             code: Some(new_code),
         };
@@ -203,13 +185,11 @@ impl<'a, L: LinkRepository, M: MemberRepository, S: ServerRepository> LinkServic
     pub fn delete_link(&mut self, link_id: Uuid, user_id: Uuid) 
         -> Result<bool, LinkServiceError> 
     {
-        // 1. Récupérer le lien existant
         let link = self.link_repo
             .find_by_id(link_id)
             .map_err(|e| LinkServiceError::from(e))?
             .ok_or(LinkServiceError::NotFound)?;
 
-        // 2. Vérifier les permissions
         let member = self.member_repo
             .find_by_server_and_user(link.server_id, user_id)
             .map_err(|e| LinkServiceError::from(e))?
@@ -219,7 +199,6 @@ impl<'a, L: LinkRepository, M: MemberRepository, S: ServerRepository> LinkServic
             return Err(LinkServiceError::Unauthorized);
         }
 
-        // 3. Supprimer
         self.link_repo.delete(link_id).map_err(|e| e.into())
     }
 }

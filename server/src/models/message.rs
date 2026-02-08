@@ -1,13 +1,8 @@
-//! Modèle de message pour le chat
 use serde::{Deserialize, Serialize};
 use mongodb::bson::oid::ObjectId;
 use chrono::{DateTime, Utc};
 use uuid::Uuid;
 
-/// Structure d'un message
-///
-/// Les champs `server_id` et `username` sont dénormalisés (dupliqués)
-/// pour éviter des JOIN coûteux lors de la lecture des messages.
 #[derive(Debug, Serialize, Deserialize, Clone)]
 pub struct Message {
     #[serde(rename = "_id", skip_serializing_if = "Option::is_none")]
@@ -48,8 +43,6 @@ mod bson_option_datetime {
         Ok(opt.map(|dt| dt.to_chrono()))
     }
 }
-
-/// Structure pour créer un nouveau message
 #[derive(Debug, Serialize, Deserialize)]
 pub struct NewMessage {
     pub channel_id: Uuid,
@@ -60,8 +53,6 @@ pub struct NewMessage {
     #[serde(default)]
     pub attachment_urls: Vec<String>,
 }
-
-/// Structure pour mettre à jour un message
 #[derive(Debug, Serialize, Deserialize)]
 pub struct UpdateMessage {
     pub content: Option<String>,

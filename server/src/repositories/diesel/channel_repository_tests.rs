@@ -283,7 +283,7 @@ mod success_cases {
 
         assert!(result.is_ok());
         let updated = result.unwrap();
-        assert_eq!(updated.name, "Original Name"); // Unchanged
+        assert_eq!(updated.name, "Original Name");
     }
 
     #[test]

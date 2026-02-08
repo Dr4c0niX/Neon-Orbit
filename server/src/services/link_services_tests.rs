@@ -7,9 +7,6 @@ use uuid::Uuid;
 use std::collections::HashMap;
 use chrono::Utc;
 
-// ============================================================================
-// MOCK LINK REPOSITORY
-// ============================================================================
 struct MockLinkRepository {
     links: HashMap<Uuid, Link>,
     should_fail: bool,
@@ -100,11 +97,8 @@ impl LinkRepository for MockLinkRepository {
     }
 }
 
-// ============================================================================
-// MOCK MEMBER REPOSITORY
-// ============================================================================
 struct MockMemberRepository {
-    members: HashMap<(Uuid, Uuid), Member>, // (server_id, user_id)
+    members: HashMap<(Uuid, Uuid), Member>,
     should_fail: bool,
 }
 
@@ -196,9 +190,6 @@ impl MemberRepository for MockMemberRepository {
     }
 }
 
-// ============================================================================
-// MOCK SERVER REPOSITORY
-// ============================================================================
 struct MockServerRepository {
     servers: HashMap<Uuid, Server>,
     should_fail: bool,
@@ -289,9 +280,6 @@ impl ServerRepository for MockServerRepository {
     }
 }
 
-// ============================================================================
-// TESTS
-// ============================================================================
 #[cfg(test)]
 mod success_cases {
     use super::*;

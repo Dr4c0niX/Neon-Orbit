@@ -65,12 +65,11 @@ async fn handle_socket(socket: WebSocket, state: WsHandlerState) {
                 }
             };
             if ws_sender.send(Message::Text(text)).await.is_err() {
-                break; // Client déconnecté
+                break;
             }
         }
     });
 
-    // Clone pour le cleanup
     let ws_state = state.ws_state.clone();
 
     // Boucle principale : réception des messages du client
@@ -88,7 +87,6 @@ async fn handle_socket(socket: WebSocket, state: WsHandlerState) {
                         }
                     }
                     Err(e) => {
-                        // Message JSON invalide
                         let _ = conn_state.send(ServerMessage::error(
                             ErrorCode::InvalidMessage,
                             format!("JSON invalide: {}", e),

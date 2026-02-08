@@ -7,7 +7,7 @@ use chrono::Utc;
 use std::collections::HashMap;
 
 struct MockUserRepository {
-    users: HashMap<String, User>, // Key = username
+    users: HashMap<String, User>,
     should_fail: bool,
 }
 
@@ -158,7 +158,7 @@ mod register_success_cases {
         let user = result.unwrap();
         assert_eq!(user.username, "newuser");
         assert_eq!(user.email, "new@example.com");
-        // Vérifie que le password est hashé (pas en clair)
+        // Vérifie que le password est hashé
         assert_ne!(user.password, "password123");
     }
 
@@ -284,8 +284,6 @@ mod login_success_cases {
         assert!(token_response.token.contains(&user.id.to_string()));
     }
 }
-
-// TESTS - CAS D'ERREUR (login)
 
 #[cfg(test)]
 mod login_error_cases {

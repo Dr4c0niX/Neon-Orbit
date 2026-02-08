@@ -32,13 +32,9 @@ mod tests {
 
     async fn get_valid_token() -> String {
         let jwt = JwtServiceImpl::new();
-        // Deux arguments requis par le trait (image_366639.png)
+
         jwt.generate_token(Uuid::new_v4(), "link_tester").unwrap()
     }
-
-    // ========================================================================
-    // TESTS DE COUVERTURE : AUTHENTIFICATION (Lignes 24-52)
-    // ========================================================================
 
     #[tokio::test]
     async fn test_link_auth_failures() {
@@ -66,10 +62,6 @@ mod tests {
         assert_eq!(res.status(), StatusCode::UNAUTHORIZED);
     }
 
-    // ========================================================================
-    // TESTS DES HANDLERS : COUVERTURE DES BRANCHES DB (Lignes 69-188)
-    // ========================================================================
-
     #[tokio::test]
     async fn test_link_handlers_db_error_coverage() {
         setup_env();
@@ -94,7 +86,6 @@ mod tests {
                     .body(Body::empty()).unwrap()
             ).await.unwrap();
             
-            // On s'attend à 500 car le pool de test n'est pas configuré pour Diesel
             assert_eq!(res.status(), StatusCode::INTERNAL_SERVER_ERROR);
         }
     }

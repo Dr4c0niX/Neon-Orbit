@@ -1,5 +1,3 @@
-// src/repositories/message_repository_test.rs
-
 use std::sync::{Arc, Mutex};
 use std::pin::Pin;
 use std::future::Future;
@@ -8,10 +6,6 @@ use chrono::Utc;
 
 use crate::models::message::{Message, NewMessage, UpdateMessage};
 use crate::repositories::traits::{MessageRepository, DbError};
-
-// ============================================================================
-// MOCK REPOSITORY
-// ============================================================================
 
 struct MockMessageRepository {
     data: Arc<Mutex<Vec<Message>>>,
@@ -201,9 +195,6 @@ impl MessageRepository for MockMessageRepository {
     }
 }
 
-// ============================================================================
-// TESTS
-// ============================================================================
 
 #[cfg(test)]
 mod success_cases {

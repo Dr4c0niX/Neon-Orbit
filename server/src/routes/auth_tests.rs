@@ -48,7 +48,6 @@ mod tests {
                 .await
                 .unwrap();
 
-            // Sans DB, on attend une erreur 500 (Internal Server Error)
             assert_eq!(response.status(), StatusCode::INTERNAL_SERVER_ERROR);
         }
 
@@ -263,7 +262,6 @@ mod other_tests {
             .await
             .unwrap();
 
-        // On s'attend à une erreur (peu importe laquelle)
         assert!(response.status().is_client_error() || response.status().is_server_error());
     }
 
@@ -297,7 +295,6 @@ mod other_tests {
             .await
             .unwrap();
 
-        // Couvre les branches du code
         assert!(response.status().is_client_error() || response.status().is_server_error());
     }
 
@@ -324,7 +321,6 @@ mod other_tests {
             .await
             .unwrap();
 
-        // Couvre la branche biography
         assert_eq!(response.status(), StatusCode::INTERNAL_SERVER_ERROR);
     }
 
@@ -351,7 +347,6 @@ mod other_tests {
             .await
             .unwrap();
 
-        // Couvre la branche avatar_url
         assert_eq!(response.status(), StatusCode::INTERNAL_SERVER_ERROR);
     }
 
@@ -359,7 +354,6 @@ mod other_tests {
     async fn test_login_all_error_branches_coverage() {
         let app = create_test_router();
 
-        // Test 1: User not found
         let body1 = json!({
             "email": "notfound@test.com",
             "password": "pass123"
@@ -379,7 +373,6 @@ mod other_tests {
 
         assert_eq!(response1.status(), StatusCode::INTERNAL_SERVER_ERROR);
 
-        // Test 2: Invalid credentials
         let body2 = json!({
             "email": "wrong@test.com",
             "password": "wrongpass"
@@ -556,7 +549,6 @@ mod other_tests {
     async fn test_logout_all_branches_coverage() {
         let app = create_test_router();
 
-        // Test 1: Valid Bearer token
         let response1 = app.clone()
             .oneshot(
                 Request::builder()
@@ -571,7 +563,6 @@ mod other_tests {
 
         assert_eq!(response1.status(), StatusCode::OK);
 
-        // Test 2: Missing Authorization
         let response2 = app.clone()
             .oneshot(
                 Request::builder()
@@ -585,7 +576,6 @@ mod other_tests {
 
         assert_eq!(response2.status(), StatusCode::UNAUTHORIZED);
 
-        // Test 3: Invalid format
         let response3 = app
             .oneshot(
                 Request::builder()

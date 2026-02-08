@@ -108,7 +108,7 @@ impl ServerRepository for MockServerRepository {
 
 
 struct MockMemberRepository {
-    members: HashMap<(Uuid, Uuid), Member>, // (server_id, user_id) -> Member
+    members: HashMap<(Uuid, Uuid), Member>,
     should_fail: bool,
 }
 
@@ -366,7 +366,7 @@ mod success_cases {
         let member = result.unwrap();
         assert_eq!(member.server_id, server_id);
         assert_eq!(member.user_id, user_id);
-        assert_eq!(member.role, 0); // ROLE_MEMBER
+        assert_eq!(member.role, 0);
     }
 
     #[test]
@@ -458,7 +458,7 @@ mod success_cases {
         });
 
         let mut service = ServerServiceImpl::new(&mut server_repo, &mut member_repo);
-        let request = UpdateMemberRoleRequest { role: 1 }; // ROLE_ADMIN
+        let request = UpdateMemberRoleRequest { role: 1 };
 
         let result = service.update_member_role(server_id, owner_id, target_user_id, request);
 

@@ -33,13 +33,10 @@ mod tests {
 
     async fn get_valid_token() -> String {
         let jwt = JwtServiceImpl::new();
-        // Utilise les deux arguments requis par ton trait (image_366639.png)
+
         jwt.generate_token(Uuid::new_v4(), "testuser").unwrap()
     }
 
-    // ========================================================================
-    // TESTS DE COUVERTURE : AUTHENTIFICATION & ERREURS
-    // ========================================================================
 
     #[tokio::test]
     async fn test_server_auth_extractor_failures() {
@@ -131,9 +128,7 @@ mod tests {
         assert_eq!(res.status(), StatusCode::INTERNAL_SERVER_ERROR);
     }
 
-    // ========================================================================
-    // TESTS DES HANDLERS : MULTIPART (create_server & update_avatar)
-    // ========================================================================
+
 
     #[tokio::test]
     async fn test_create_server_multipart_coverage() {
@@ -158,7 +153,6 @@ mod tests {
                 .body(Body::from(body_str)).unwrap()
         ).await.unwrap();
 
-        // Échoue sur la DB mais couvre la logique Multipart (Lignes 100-142)
         assert_eq!(res.status(), StatusCode::INTERNAL_SERVER_ERROR);
     }
 
@@ -178,15 +172,12 @@ mod tests {
                 .body(Body::from(body_str)).unwrap()
         ).await.unwrap();
 
-        // Couvre la branche if name.is_empty() (Ligne 145)
         assert_eq!(res.status(), StatusCode::BAD_REQUEST);
     }
 
-    // ========================================================================
-    // TESTS DES HANDLERS : JSON (update & transfer)
-    // ========================================================================
 
     #[tokio::test]
+
     async fn test_update_server_json_coverage() {
         setup_env();
         let app = create_test_router();
@@ -217,7 +208,6 @@ mod tests {
                 .body(Body::from(body.to_string())).unwrap()
         ).await.unwrap();
 
-        // Couvre la branche match body.get("new_owner_id") -> None (Lignes 327-332)
         assert_eq!(res.status(), StatusCode::BAD_REQUEST);
     }
 
@@ -239,16 +229,13 @@ mod tests {
                 .body(Body::from(body.to_string())).unwrap()
         ).await.unwrap();
 
-        // Couvre if user_id == new_owner_id (Lignes 342-348)
         assert_eq!(res.status(), StatusCode::BAD_REQUEST);
     }
 
-    // ========================================================================
-    // TESTS RESTANTS (list, get, delete)
-    // ========================================================================
 
     #[tokio::test]
     async fn test_generic_server_routes_coverage() {
+
         setup_env();
         let app = create_test_router();
         let token = get_valid_token().await;
@@ -269,7 +256,6 @@ mod tests {
                     .body(Body::empty()).unwrap()
             ).await.unwrap();
             
-            // On couvre les lignes match state.db.get() -> Err
             assert_eq!(res.status(), StatusCode::INTERNAL_SERVER_ERROR);
         }
     }

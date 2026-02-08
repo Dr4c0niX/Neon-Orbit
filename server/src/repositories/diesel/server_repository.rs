@@ -17,7 +17,7 @@ impl<'a> DieselServerRepository<'a> {
 }
 
 impl<'a> ServerRepository for DieselServerRepository<'a> {
-    // INSERT INTO servers (name, owner_id) VALUES ($1, $2)
+    // Insertion dans server
     fn create(&mut self, new_server: NewServer) -> Result<Server, DbError> {
         diesel::insert_into(servers::table)
             .values(&new_server)
@@ -30,7 +30,6 @@ impl<'a> ServerRepository for DieselServerRepository<'a> {
             })
     }
 
-    // SELECT * FROM servers WHERE id = $1 LIMIT 1
     fn find_by_id(&mut self, server_id: Uuid) -> Result<Option<Server>, DbError> {
         let result = servers::table
             .filter(servers::id.eq(server_id))
@@ -40,7 +39,6 @@ impl<'a> ServerRepository for DieselServerRepository<'a> {
         Ok(result)
     }
 
-    // SELECT * FROM servers WHERE owner_id = $1
     fn find_by_user(&mut self, user_id: Uuid) -> Result<Vec<Server>, DbError> {
         // Retourne les serveurs dont l'utilisateur est owner
         servers::table
@@ -49,7 +47,6 @@ impl<'a> ServerRepository for DieselServerRepository<'a> {
             .map_err(|e| DbError::ConnectionError(e.to_string()))
     }
 
-    // UPDATE servers SET ... WHERE id = $1
     fn update(&mut self, server_id: Uuid, changes: UpdateServer) -> Result<Server, DbError> {
         diesel::update(servers::table.filter(servers::id.eq(server_id)))
             .set(&changes)
@@ -60,7 +57,6 @@ impl<'a> ServerRepository for DieselServerRepository<'a> {
             })
     }
 
-    // DELETE FROM servers WHERE id = $1
     fn delete(&mut self, server_id: Uuid) -> Result<bool, DbError> {
         let deleted = diesel::delete(servers::table.filter(servers::id.eq(server_id)))
             .execute(self.conn)
@@ -68,7 +64,6 @@ impl<'a> ServerRepository for DieselServerRepository<'a> {
         Ok(deleted > 0)
     }
 
-    // UPDATE servers SET owner_id = $1 WHERE id = $2
     fn update_owner(&mut self, server_id: Uuid, new_owner_id: Uuid) -> Result<Server, DbError> {
         diesel::update(servers::table.filter(servers::id.eq(server_id)))
             .set(servers::owner_id.eq(new_owner_id))

@@ -47,7 +47,7 @@ mod tests {
         let token = jwt.generate_token(user_id, "BossUser").unwrap();
         let auth_header = format!("Bearer {}", token);
 
-        // --- 1. TEST SIGNUP (Correction : Un seul bloc, format Multipart strict) ---
+        // Test signup
         let boundary = "integration_test_boundary";
         let mut body_bytes = Vec::new();
         let fields = [
@@ -71,10 +71,9 @@ mod tests {
                 .body(Body::from(body_bytes)).unwrap()
         ).await.unwrap();
 
-        // On attend 500 car le pool de DB est invalide dans tests_utils.rs
         assert_eq!(res.status(), StatusCode::INTERNAL_SERVER_ERROR);
 
-        // --- 2. TEST CHANNELS ---
+        // teste channels
         let channel_body = json!({ "name": "general" });
         let server_id = Uuid::new_v4();
         let res = app.clone().oneshot(
@@ -85,7 +84,7 @@ mod tests {
         ).await.unwrap();
         assert_eq!(res.status(), StatusCode::INTERNAL_SERVER_ERROR);
 
-        // --- 3. TEST JOIN SERVER ---
+        // test pour rejoindre server
         let res = app.oneshot(
             Request::builder().method("POST").uri(format!("/servers/{}/join", server_id))
                 .header(header::AUTHORIZATION, &auth_header)

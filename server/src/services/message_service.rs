@@ -5,7 +5,7 @@ use crate::models::message::{Message, NewMessage, UpdateMessage};
 use crate::repositories::traits::{MessageRepository, MemberRepository, ChannelRepository};
 use crate::services::server_services::{ROLE_ADMIN, ROLE_OWNER};
 
-/// Erreurs possibles pour les opérations sur les messages
+// Erreurs possibles pour les opérations sur les messages
 #[derive(Debug)]
 pub enum MessageError {
     NotAuthenticated,
@@ -31,7 +31,7 @@ impl std::fmt::Display for MessageError {
 
 impl std::error::Error for MessageError {}
 
-/// Service pour la logique métier des messages
+// Service pour la logique métier des messages
 pub struct MessageService<'a, C, MB>
 where
     C: ChannelRepository,
@@ -47,7 +47,6 @@ where
     C: ChannelRepository,
     MB: MemberRepository,
 {
-    /// Crée une nouvelle instance du service
     pub fn new(
         message_repo: &'a dyn MessageRepository,
         channel_repo: &'a mut C,
@@ -62,14 +61,12 @@ where
 
     /// Vérifie que l'utilisateur est membre du serveur contenant le channel
     fn check_channel_access(&mut self, user_id: Uuid, channel_id: Uuid) -> Result<(Uuid, i32), MessageError> {
-        // 1. Récupérer le channel pour obtenir le server_id
         let channel = self
             .channel_repo
             .find_by_id(channel_id)
             .map_err(|e| MessageError::DatabaseError(format!("{:?}", e)))?
             .ok_or(MessageError::ChannelNotFound)?;
 
-        // 2. Vérifier que l'utilisateur est membre du serveur
         let member = self
             .member_repo
             .find_by_server_and_user(channel.server_id, user_id)
@@ -81,19 +78,16 @@ where
 
     /// Vérifie si l'utilisateur peut supprimer un message
     fn can_delete_message(&mut self, user_id: Uuid, message: &Message) -> Result<bool, MessageError> {
-        // L'auteur peut toujours supprimer
         if message.user_id == user_id {
             return Ok(true);
         }
 
-        // Vérifier le rôle dans le serveur
         let member = self
             .member_repo
             .find_by_server_and_user(message.server_id, user_id)
             .map_err(|e| MessageError::DatabaseError(format!("{:?}", e)))?
             .ok_or(MessageError::NotMember)?;
 
-        // Admin ou Owner peuvent supprimer
         Ok(member.role == ROLE_ADMIN || member.role == ROLE_OWNER)
     }
 
@@ -106,10 +100,8 @@ where
         content: String,
         attachment_urls: Vec<String>,
     ) -> Result<Message, MessageError> {
-        // Vérifier l'accès au channel et récupérer le server_id
         let (server_id, _role) = self.check_channel_access(user_id, channel_id)?;
 
-        // Créer le message
         let new_message = NewMessage {
             channel_id,
             server_id,
@@ -119,7 +111,6 @@ where
             attachment_urls,
         };
 
-        // Sauvegarder en base
         self.message_repo
             .save_message(new_message)
             .await
@@ -161,7 +152,6 @@ where
         user_id: Uuid,
         message_id: &str,
     ) -> Result<Uuid, MessageError> {
-        // 1. Récupérer le message
         let message = self
             .message_repo
             .find_by_id(message_id)
@@ -169,12 +159,10 @@ where
             .map_err(|e| MessageError::DatabaseError(format!("{:?}", e)))?
             .ok_or(MessageError::MessageNotFound)?;
 
-        // 2. Vérifier les permissions
         if !self.can_delete_message(user_id, &message)? {
             return Err(MessageError::NotAuthorized);
         }
 
-        // 3. Supprimer
         let channel_id = message.channel_id;
         self.message_repo
             .delete_message(message_id)
@@ -192,10 +180,8 @@ where
         limit: i64,
         before: Option<DateTime<Utc>>,
     ) -> Result<Vec<Message>, MessageError> {
-        // Vérifier l'accès
         self.check_channel_access(user_id, channel_id)?;
 
-        // Récupérer les messages
         self.message_repo
             .find_by_channel(channel_id, limit, before)
             .await
@@ -208,7 +194,6 @@ where
         user_id: Uuid,
         message_id: &str,
     ) -> Result<Message, MessageError> {
-        // 1. Récupérer le message
         let message = self
             .message_repo
             .find_by_id(message_id)
@@ -216,7 +201,6 @@ where
             .map_err(|e| MessageError::DatabaseError(format!("{:?}", e)))?
             .ok_or(MessageError::MessageNotFound)?;
 
-        // 2. Vérifier l'accès au serveur
         let member = self
             .member_repo
             .find_by_server_and_user(message.server_id, user_id)

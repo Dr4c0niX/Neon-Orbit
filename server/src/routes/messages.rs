@@ -19,19 +19,16 @@ use crate::AppState;
 
 #[derive(Debug, Deserialize)]
 pub struct MessageHistoryQuery {
-    /// Nombre maximum de messages à retourner 
     pub limit: Option<i64>,
-    /// Récupérer les messages avant cette date
     pub before: Option<DateTime<Utc>>,
 }
 
-/// Réponse de l'historique des messages
 #[derive(Debug, Serialize)]
 pub struct MessageHistoryResponse {
     pub messages: Vec<MessageDto>,
 }
 
-/// GET /channels/{id}/messages - Récupère l'historique des messages d'un channel
+// Récupère l'historique des messages d'un channel
 pub async fn get_channel_messages(
     Path(channel_id): Path<Uuid>,
     Query(params): Query<MessageHistoryQuery>,
@@ -145,7 +142,7 @@ pub async fn get_channel_messages(
     }))
 }
 
-/// DELETE /messages/:id - Supprime un message par son ID
+// Supprime un message par son ID
 pub async fn delete_message(
     State(state): State<SharedState>,
     headers: HeaderMap,

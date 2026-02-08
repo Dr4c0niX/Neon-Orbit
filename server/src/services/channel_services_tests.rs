@@ -95,7 +95,7 @@ impl ChannelRepository for MockChannelRepository {
     }
 }
 struct MockMemberRepository {
-    members: HashMap<(Uuid, Uuid), Member>, // (server_id, user_id) -> Member
+    members: HashMap<(Uuid, Uuid), Member>, 
     should_fail: bool,
 }
 

@@ -83,13 +83,11 @@ impl UserRepository for MockUserRepository {
             return Err(DbError::ConnectionError("Simulated DB error".to_string()));
         }
 
-        // Trouve l'utilisateur par ID
         let user = self.users
             .values_mut()
             .find(|u| u.id == user_id)
             .ok_or(DbError::NotFound)?;
 
-        // Met à jour l'avatar
         user.avatar_url = Some(avatar_url.to_string());
 
         Ok(user.clone())
@@ -107,7 +105,6 @@ impl UserRepository for MockUserRepository {
             }
         }
 
-        // Maintenant on peut modifier
         let user = self.users
             .values_mut()
             .find(|u| u.id == user_id)
@@ -596,7 +593,7 @@ mod edge_cases {
         
         assert!(result.is_ok());
         let updated = result.unwrap();
-        assert_eq!(updated.username, "testuser"); // Unchanged
-        assert_eq!(updated.biography, Some("New bio".to_string())); // Changed
+        assert_eq!(updated.username, "testuser");
+        assert_eq!(updated.biography, Some("New bio".to_string()));
     }
 }

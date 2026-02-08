@@ -388,7 +388,7 @@ mod edge_cases {
         let server_id = server.id;
         repo.add_server(server);
 
-        // Met à jour seulement le nom
+        // Met à jour le nom
         let changes = UpdateServer {
             name: Some("New Name".to_string()),
             icon_url: None,
@@ -399,6 +399,5 @@ mod edge_cases {
         assert!(result.is_ok());
         let updated = result.unwrap();
         assert_eq!(updated.name, "New Name");
-        // L'icône devrait rester inchangée
     }
 }

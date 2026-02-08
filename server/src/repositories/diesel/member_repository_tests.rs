@@ -6,7 +6,7 @@ use std::collections::HashMap;
 
 
 struct MockMemberRepository {
-    members: HashMap<(Uuid, Uuid), Member>, // Key = (server_id, user_id)
+    members: HashMap<(Uuid, Uuid), Member>,
     should_fail: bool,
 }
 
@@ -119,7 +119,8 @@ mod success_cases {
         let new_member = NewMember {
             server_id,
             user_id,
-            role: 2, // Member
+            // 2: role membre
+            role: 2,
             joined_date: Utc::now(),
         };
 
@@ -141,7 +142,8 @@ mod success_cases {
         let new_member = NewMember {
             server_id,
             user_id,
-            role: 0, // Owner
+            // 0 : role Owner
+            role: 0, 
             joined_date: Utc::now(),
         };
 
@@ -160,7 +162,8 @@ mod success_cases {
         let new_member = NewMember {
             server_id,
             user_id,
-            role: 1, // Admin
+            // 1 : Role Admin
+            role: 1,
             joined_date: Utc::now(),
         };
 
@@ -308,7 +311,7 @@ mod success_cases {
         };
         repo.add_member(member);
 
-        let changes = UpdateMember { role: Some(1) }; // Promote to Admin
+        let changes = UpdateMember { role: Some(1) }; 
 
         let result = repo.update_role(server_id, user_id, changes);
 
@@ -597,6 +600,6 @@ mod edge_cases {
         let result = repo.update_role(server_id, user_id, changes);
 
         assert!(result.is_ok());
-        assert_eq!(result.unwrap().role, 2); // Unchanged
+        assert_eq!(result.unwrap().role, 2);
     }
 }

@@ -24,7 +24,6 @@ pub struct MemberWithUser {
     pub avatar_url: Option<String>,
 }
 
-/// POST /servers/{id}/join - Join a server
 pub async fn join_server(
     State(state): State<AppState>,
     AuthUser(user_id): AuthUser,
@@ -48,7 +47,6 @@ pub async fn join_server(
     }
 }
 
-/// DELETE /servers/{id}/leave - Leave a server
 pub async fn leave_server(
     State(state): State<AppState>,
     AuthUser(user_id): AuthUser,
@@ -72,7 +70,7 @@ pub async fn leave_server(
     }
 }
 
-/// GET /servers/{id}/members - List server members with user info
+// List server members with user info
 pub async fn list_members(
     State(state): State<AppState>,
     AuthUser(user_id): AuthUser,
@@ -90,7 +88,6 @@ pub async fn list_members(
     let mut member_repo = DieselMemberRepository::new(&mut conn2);
     let mut service = ServerServiceImpl::new(&mut server_repo, &mut member_repo);
 
-    // get members with user info
     let members = match service.list_members(server_id, user_id) {
         Ok(m) => m,
         Err(e) => return e.into_response(),
@@ -123,7 +120,6 @@ pub async fn list_members(
     (StatusCode::OK, Json(serde_json::json!({ "members": members_with_users }))).into_response()
 }
 
-/// PUT /servers/{id}/members/{userId} - Update member role
 pub async fn update_member_role(
     State(state): State<AppState>,
     AuthUser(user_id): AuthUser,
@@ -150,11 +146,10 @@ pub async fn update_member_role(
     }
 }
 
-/// DELETE /servers/{id}/members/{userId} - Kick a member
 pub async fn kick_member(
     State(state): State<AppState>,
-    AuthUser(user_id): AuthUser, // L'ID de celui qui veut kicker
-    Path((server_id, target_user_id)): Path<(Uuid, Uuid)>, // L'ID de la victime
+    AuthUser(user_id): AuthUser,
+    Path((server_id, target_user_id)): Path<(Uuid, Uuid)>, 
 ) -> impl IntoResponse {
     let mut conn1 = match state.db.get() {
         Ok(c) => c,

@@ -4,7 +4,7 @@ mod tests {
         body::Body,
         http::{Request, StatusCode},
     };
-    use tower::ServiceExt; // Pour oneshot
+    use tower::ServiceExt;
     use std::sync::Arc;
 
     use crate::routes::create_router;
@@ -18,7 +18,6 @@ mod tests {
     use uuid::Uuid;
     use chrono::Utc;
 
-    // --- Mock minimal pour WsState ---
     struct MockRepo;
     impl MessageRepository for MockRepo {
         fn delete_message(&self, _: &str) -> Pin<Box<dyn Future<Output = Result<bool, DbError>> + Send + '_>> {
@@ -44,23 +43,19 @@ mod tests {
         // On appelle la fonction de production
         let app = create_router(ws_state, app_state);
 
-        // 1. Test de la route Santé (Health Check)
         let response = app.clone()
             .oneshot(Request::builder().uri("/").body(Body::empty()).unwrap())
             .await
             .unwrap();
         assert_eq!(response.status(), StatusCode::OK);
 
-        // 2. Test d'existence d'une route Auth (ne doit pas être 404)
         let response = app.clone()
             .oneshot(Request::builder().method("POST").uri("/auth/login").body(Body::empty()).unwrap())
             .await
             .unwrap();
-        // Ici on attend 400 (Bad Request) car le body est vide, mais PAS 404.
-        // Cela prouve que la route est bien enregistrée.
+
         assert_ne!(response.status(), StatusCode::NOT_FOUND);
 
-        // 3. Test d'existence d'une route Serveur
         let response = app
             .oneshot(Request::builder().uri("/servers").body(Body::empty()).unwrap())
             .await

@@ -8,8 +8,6 @@ use once_cell::sync::Lazy;
 
 use crate::services::traits::{JwtService, JwtError, Claims};
 
-// IMPLÉMENTATION
-
 static BLACKLIST: Lazy<Mutex<HashSet<String>>> = Lazy::new(|| Mutex::new(HashSet::new()));
 
 // Structure interne pour encoder/décoder le JWT

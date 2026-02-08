@@ -74,7 +74,6 @@ pub struct LinkCodeResponse {
     pub code: String,
 }
 
-/// POST /servers/:server_id/links - Créer un lien d'invitation (admin/owner uniquement)
 pub async fn create_link_handler(
     State(state): State<AppState>,
     AuthUser(user_id): AuthUser,
@@ -100,7 +99,6 @@ pub async fn create_link_handler(
     }
 }
 
-/// GET /servers/:server_id/links - Lister les liens d'un serveur (admin/owner uniquement)
 pub async fn list_links_handler(
     State(state): State<AppState>,
     AuthUser(user_id): AuthUser,
@@ -126,7 +124,6 @@ pub async fn list_links_handler(
     }
 }
 
-/// GET /links/:id - Récupérer un lien par ID (admin/owner uniquement)
 pub async fn get_link_handler(
     State(state): State<AppState>,
     AuthUser(user_id): AuthUser,
@@ -153,7 +150,6 @@ pub async fn get_link_handler(
     }
 }
 
-/// GET /links/:id/code - Récupérer le code d'invitation à partir d'un link_id
 pub async fn get_link_code_handler(
     State(state): State<AppState>,
     AuthUser(user_id): AuthUser,
@@ -171,7 +167,6 @@ pub async fn get_link_code_handler(
     }
 }
 
-/// PATCH /links/:id - Régénérer le code d'un lien (admin/owner uniquement)
 pub async fn update_link_handler(
     State(state): State<AppState>,
     AuthUser(user_id): AuthUser,
@@ -198,7 +193,6 @@ pub async fn update_link_handler(
     }
 }
 
-/// DELETE /links/:id - Supprimer un lien (admin/owner uniquement)
 pub async fn delete_link_handler(
     State(state): State<AppState>,
     AuthUser(user_id): AuthUser,
@@ -225,7 +219,6 @@ pub async fn delete_link_handler(
     }
 }
 
-/// POST /join - Rejoindre un serveur avec un code d'invitation
 pub async fn join_with_code_handler(
     State(state): State<AppState>,
     AuthUser(user_id): AuthUser,

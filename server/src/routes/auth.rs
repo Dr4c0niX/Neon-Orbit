@@ -167,10 +167,6 @@ pub async fn register_json(
     }
 }
 
-// ============================================================================
-// AUTRES ROUTES
-// ============================================================================
-
 pub async fn login(
     State(state): State<AppState>,
     Json(request): Json<LoginRequest>,

@@ -17,7 +17,6 @@ impl<'a> DieselUserRepository<'a> {
 }
 
 impl<'a> UserRepository for DieselUserRepository<'a> {
-    // SELECT * FROM users WHERE email = $1 LIMIT 1
     fn find_by_email(&mut self, email: &str) -> Result<Option<User>, DbError> {
         let result = users::table
             .filter(users::email.eq(email))
@@ -27,7 +26,6 @@ impl<'a> UserRepository for DieselUserRepository<'a> {
         Ok(result)
     }
 
-    // SELECT * FROM users WHERE username = $1 LIMIT 1
     fn find_by_username(&mut self, username: &str) -> Result<Option<User>, DbError> {
         let result = users::table
             .filter(users::username.eq(username))
@@ -37,7 +35,6 @@ impl<'a> UserRepository for DieselUserRepository<'a> {
         Ok(result)
     }
 
-    // INSERT INTO users (username, email, password, biography, avatar_url) VALUES ($1, $2, $3, $4, $5)
     fn create(&mut self, new_user: NewUser) -> Result<User, DbError> {
         diesel::insert_into(users::table)
             .values(&new_user)
@@ -50,7 +47,6 @@ impl<'a> UserRepository for DieselUserRepository<'a> {
             })
     }
 
-    // SELECT * FROM users WHERE id = $1 LIMIT 1
     fn find_by_id(&mut self, id: Uuid) -> Result<Option<User>, DbError> {
         let result = users::table
             .filter(users::id.eq(id))
@@ -60,7 +56,6 @@ impl<'a> UserRepository for DieselUserRepository<'a> {
         Ok(result)
     }
 
-    // UPDATE users SET avatar_url = $1 WHERE id = $2
     fn update_avatar(&mut self, user_id: Uuid, avatar_url: &str) -> Result<User, DbError> {
         diesel::update(users::table.find(user_id))
             .set(users::avatar_url.eq(avatar_url))
@@ -68,7 +63,6 @@ impl<'a> UserRepository for DieselUserRepository<'a> {
             .map_err(|e| DbError::ConnectionError(e.to_string()))
     }
 
-    // UPDATE users SET ... WHERE id = $1
     fn update_profile(&mut self, user_id: Uuid, changes: UpdateProfileChangeset) -> Result<User, DbError> {
         diesel::update(users::table.find(user_id))
             .set(&changes)

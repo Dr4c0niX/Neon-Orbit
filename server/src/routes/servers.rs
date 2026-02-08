@@ -17,7 +17,6 @@ use crate::services::traits::{
 };
 use crate::AppState;
 
-// DTOs pour les corps de requête
 #[derive(Debug, Deserialize)]
 pub struct CreateServerDto {
     pub name: String,
@@ -30,7 +29,6 @@ pub struct UpdateServerDto {
     pub icon_url: Option<String>,
 }
 
-// Extracteur pour obtenir l'user_id à partir du token JWT.
 pub struct AuthUser(pub Uuid);
 
 #[async_trait]
@@ -97,9 +95,8 @@ impl IntoResponse for ServerError {
     }
 }
 
-// --- ROUTES ---
+// ROUTES
 
-/// POST /servers - Create a new server (avec upload d'image optionnel + default)
 pub async fn create_server(
     State(state): State<AppState>,
     AuthUser(user_id): AuthUser,
@@ -174,7 +171,6 @@ pub async fn create_server(
     }
 }
 
-/// GET /servers - List user's servers
 pub async fn list_servers(
     State(state): State<AppState>,
     AuthUser(user_id): AuthUser,
@@ -197,7 +193,6 @@ pub async fn list_servers(
     }
 }
 
-/// GET /servers/{id} - Get server details
 pub async fn get_server(
     State(state): State<AppState>,
     AuthUser(user_id): AuthUser,
@@ -221,7 +216,6 @@ pub async fn get_server(
     }
 }
 
-/// PUT /servers/{id} - Update server details (Name only, JSON)
 pub async fn update_server(
     State(state): State<AppState>,
     AuthUser(user_id): AuthUser,
@@ -242,7 +236,7 @@ pub async fn update_server(
 
     let request = UpdateServerRequest {
         name: body.name,
-        icon_url: body.icon_url, // Peut être utilisé si on passe une URL string directement
+        icon_url: body.icon_url,
     };
 
     match service.update_server(server_id, user_id, request) {
@@ -254,29 +248,25 @@ pub async fn update_server(
     }
 }
 
-/// PUT /servers/{id}/avatar - Update server avatar (Multipart)
 pub async fn update_server_avatar(
     State(state): State<AppState>,
     AuthUser(user_id): AuthUser,
     Path(server_id): Path<Uuid>,
     mut multipart: Multipart,
 ) -> impl IntoResponse {
-    // 1. VÉRIFIER LES PERMISSIONS D'ABORD
     let mut conn_check = match state.db.get() {
         Ok(c) => c,
         Err(_) => return (StatusCode::INTERNAL_SERVER_ERROR, "Database connection error").into_response(),
     };
     let mut member_repo_check = DieselMemberRepository::new(&mut conn_check);
     
-    // Vérifier que l'utilisateur est owner
     match member_repo_check.find_by_server_and_user(server_id, user_id) {
-        Ok(Some(member)) if member.role == 3 => {}, // Owner = role 3
+        Ok(Some(member)) if member.role == 3 => {}, // Owner = 3
         Ok(Some(_)) => return ServerError::Unauthorized.into_response(),
         Ok(None) => return ServerError::NotMember.into_response(),
         Err(_) => return ServerError::DatabaseError("Permission check failed".into()).into_response(),
     }
     
-    // 2. ENSUITE traiter le fichier
     let mut icon_url = None;
 
     while let Some(field) = multipart.next_field().await.unwrap_or(None) {
@@ -331,7 +321,6 @@ pub async fn update_server_avatar(
     }
 }
 
-/// DELETE /servers/{id} - Delete server
 pub async fn delete_server(
     State(state): State<AppState>,
     AuthUser(user_id): AuthUser,
@@ -355,7 +344,6 @@ pub async fn delete_server(
     }
 }
 
-/// POST /servers/{id}/transfer - Transfer server ownership to another member
 pub async fn transfer_server_ownership(
     State(state): State<AppState>,
     AuthUser(user_id): AuthUser,

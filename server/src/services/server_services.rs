@@ -264,12 +264,10 @@ where
             .ok_or(ServerError::NotFound)?;
 
         // 3. Vérifier les rôles (hiérarchie)
-        // Il faut être au moins Admin (1) ou Owner (2) pour kicker
         if actor_member.role < 1 {
            return Err(ServerError::Unauthorized);
         }
         
-        // Un membre ne peut pas kicker quelqu'un de rôle supérieur ou égal
         if actor_member.role <= target_member.role {
             return Err(ServerError::Unauthorized);
         }
@@ -323,7 +321,6 @@ where
             .map_err(|e| ServerError::DatabaseError(format!("{:?}", e)))?;
 
         // 5. Mettre à jour le serveur avec le nouveau owner_id
-        // Nous devons ajouter une méthode au repository pour cela
         self.server_repo
             .update_owner(server_id, new_owner_id)
             .map_err(|e| ServerError::DatabaseError(format!("{:?}", e)))
