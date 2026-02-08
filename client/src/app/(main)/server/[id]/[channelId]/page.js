@@ -14,7 +14,7 @@ export default function ChannelPage() {
   const { id: serverId, channelId } = useParams();
   const { user } = useAuth();
   const { sendMessage, addListener } = useWebSocket();
-  const { channels, userRole, members } = useServer();
+  const { channels, userRole, members, setLeftSidebarOpen, setRightSidebarOpen } = useServer();
 
   const [messages, setMessages] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -166,12 +166,34 @@ export default function ChannelPage() {
   }, [channelId, sendMessage]);
 
   return (
-    <div className="flex-1 flex flex-col h-full overflow-hidden">
-      <div className="h-12 px-5 flex items-center border-b border-white/10 bg-black/20 shrink-0">
-        <span className="text-white/30 mr-2">#</span>
-        <h2 className="text-white font-semibold text-sm">
-          {channel?.name || 'Chargement...'}
-        </h2>
+    <div className="flex-1 flex flex-col h-full overflow-hidden bg-[#0a0a0f]">
+      <div className="h-12 px-4 md:px-5 flex items-center border-b border-white/10 bg-black/20 shrink-0 justify-between">
+        <div className="flex items-center min-w-0">
+          {/* menu mobile */}
+          <button 
+            onClick={() => setLeftSidebarOpen(true)}
+            className="p-2 mr-2 md:hidden text-white/40 hover:text-white"
+          >
+            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-6 h-6">
+              <path strokeLinecap="round" strokeLinejoin="round" d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25h16.5" />
+            </svg>
+          </button>
+
+          <span className="text-white/30 mr-2 text-xl">#</span>
+          <h2 className="text-white font-semibold text-sm truncate">
+            {channel?.name || 'Chargement...'}
+          </h2>
+        </div>
+
+        {/* liste users mobile */}
+        <button 
+          onClick={() => setRightSidebarOpen(true)}
+          className="p-2 md:hidden text-white/40 hover:text-white"
+        >
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-6 h-6">
+            <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.501 20.118a7.5 7.5 0 0114.998 0A17.933 17.933 0 0112 21.75c-2.676 0-5.216-.584-7.499-1.632z" />
+          </svg>
+        </button>
       </div>
 
       <MessageList

@@ -82,7 +82,7 @@ export default function MessageInput({ onSend, onStartTyping, onStopTyping, chan
   }, []);
 
   return (
-    <div className="relative px-4 pb-4 pt-1 shrink-0">
+    <div className="relative px-2 md:px-4 pb-2 md:pb-4 pt-1 shrink-0">
       
       {showEmojiPicker && (
         <div 
@@ -113,7 +113,7 @@ export default function MessageInput({ onSend, onStartTyping, onStopTyping, chan
             }}
             onKeyDown={handleKeyDown}
             placeholder={`Envoyer un message dans #${channelName || '...'}`}
-            className="flex-1 bg-transparent px-4 py-3 text-sm text-white placeholder-white/20 focus:outline-none"
+            className="flex-1 bg-transparent px-3 md:px-4 py-2.5 md:py-3 text-sm text-white placeholder-white/20 focus:outline-none min-w-0"
             autoComplete="off"
           />
           

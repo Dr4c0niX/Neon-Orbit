@@ -63,8 +63,8 @@ export default function ServerEditForm({ server, isOwner, onUpdate }) {
                     <label className="block text-xs font-bold text-white/40 uppercase tracking-widest mb-3">
                         Icône du serveur
                     </label>
-                    <div className="flex items-center gap-4">
-                        <label className={`relative w-20 h-20 group ${isOwner ? 'cursor-pointer' : 'cursor-not-allowed'}`}>
+                    <div className="flex flex-col sm:flex-row items-center sm:items-start gap-4">
+                        <label className={`relative w-20 h-20 group shrink-0 ${isOwner ? 'cursor-pointer' : 'cursor-not-allowed'}`}>
                             {isOwner && (
                                 <input 
                                     type="file" 
@@ -125,11 +125,11 @@ export default function ServerEditForm({ server, isOwner, onUpdate }) {
                 )}
 
                 {isOwner && (
-                    <div className="flex justify-end">
+                    <div className="flex justify-end pt-4">
                         <button
                             type="submit"
                             disabled={isLoading || !hasChanges}
-                            className="px-6 py-2 bg-cyan-500/20 text-cyan-400 rounded-lg hover:bg-cyan-500/30 transition-colors disabled:opacity-50 disabled:cursor-not-allowed font-medium"
+                            className="w-full sm:w-auto px-6 py-3 sm:py-2 bg-cyan-500/20 text-cyan-400 rounded-lg hover:bg-cyan-500/30 transition-all font-medium"
                         >
                             {isLoading ? (
                                 <span className="flex items-center gap-2">
